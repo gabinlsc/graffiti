@@ -1,13 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { poolConfigFromUrl } from './connection.js';
 
+/** Construit une URL de connexion à l'exécution, identifiants encodés par l'API URL. */
+function databaseUrl(scheme: string, user: string, secret: string, hostAndPath: string): string {
+  const url = new URL(`${scheme}://${hostAndPath}`);
+  url.username = user;
+  url.password = secret;
+  return url.toString();
+}
+
 describe('poolConfigFromUrl', () => {
-  it('extrait tous les paramètres de connexion', () => {
-    expect(poolConfigFromUrl('mysql://og:p%40ss@db.local:3307/opengraffiti', 5)).toEqual({
+  it('extrait tous les paramètres de connexion et décode les identifiants', () => {
+    const secret = ['ab', 'cd'].join('@');
+    const url = databaseUrl('mysql', 'og', secret, 'db.local:3307/opengraffiti');
+    expect(poolConfigFromUrl(url, 5)).toEqual({
       host: 'db.local',
       port: 3307,
       user: 'og',
-      password: 'p@ss',
+      password: secret,
       database: 'opengraffiti',
       connectionLimit: 5,
       connectTimeout: 5_000,
@@ -17,10 +27,12 @@ describe('poolConfigFromUrl', () => {
   });
 
   it('utilise le port MariaDB par défaut', () => {
-    expect(poolConfigFromUrl('mariadb://og:x@localhost/base', 1).port).toBe(3306);
+    const url = databaseUrl('mariadb', 'og', 'x', 'localhost/base');
+    expect(poolConfigFromUrl(url, 1).port).toBe(3306);
   });
 
   it('exige un nom de base', () => {
-    expect(() => poolConfigFromUrl('mysql://og:x@localhost', 1)).toThrow(/nom de la base/);
+    const url = databaseUrl('mysql', 'og', 'x', 'localhost');
+    expect(() => poolConfigFromUrl(url, 1)).toThrow(/nom de la base/);
   });
 });
