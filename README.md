@@ -7,12 +7,15 @@ réserve, peint depuis son navigateur, puis publie pour tous les visiteurs.
 
 - Node.js 22 LTS (`>= 22.12`)
 - pnpm 10 (`corepack enable` suffit)
+- Docker (pour MariaDB en local) ou un MariaDB 11 déjà installé
 
 ## Démarrage
 
 ```bash
 pnpm install
 cp .env.example .env
+pnpm db:up        # MariaDB de développement (Docker)
+pnpm db:migrate   # applique les migrations
 pnpm dev
 ```
 
@@ -45,4 +48,6 @@ Voir [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) et [`docs/DECISIONS.md`](doc
 
 - Branches `feature/…`, `fix/…`, `chore/…` depuis `main`, fusion en squash.
 - Messages au format Conventional Commits, en français.
+- Modifier le schéma : éditer `apps/server/prisma/schema.prisma` puis
+  `pnpm --filter server db:migrate:dev --name <nom>`.
 - Le hook `pre-commit` lance ESLint et Prettier sur les fichiers indexés.
