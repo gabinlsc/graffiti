@@ -1,1 +1,48 @@
-# graffiti
+# OpenGraffiti
+
+Un immense bâtiment virtuel à étages, entièrement graffable : chaque mur est une toile que l'on
+réserve, peint depuis son navigateur, puis publie pour tous les visiteurs.
+
+## Prérequis
+
+- Node.js 22 LTS (`>= 22.12`)
+- pnpm 10 (`corepack enable` suffit)
+
+## Démarrage
+
+```bash
+pnpm install
+cp .env.example .env
+pnpm dev
+```
+
+- Front : <http://localhost:5173>
+- API : <http://127.0.0.1:3000/api/v1/health> (aussi accessible via le proxy du front)
+
+## Scripts
+
+| Commande         | Effet                                                    |
+| ---------------- | -------------------------------------------------------- |
+| `pnpm dev`       | Lance le front (Vite) et l'API (Fastify) en parallèle    |
+| `pnpm build`     | Produit `apps/web/dist` (statique) et `apps/server/dist` |
+| `pnpm lint`      | ESLint sur tout le monorepo                              |
+| `pnpm typecheck` | Vérification TypeScript stricte                          |
+| `pnpm test`      | Tests Vitest                                             |
+| `pnpm format`    | Formatage Prettier                                       |
+
+## Organisation
+
+```
+apps/web         Front Vite + React 19 (+ scène 3D à venir)
+apps/server      API Fastify 5 (+ temps réel Socket.IO à venir)
+packages/shared  Types, schémas Zod et constantes partagés front/back
+docs/            Architecture, verrouillage, décisions, déploiement
+```
+
+Voir [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) et [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+## Contribution
+
+- Branches `feature/…`, `fix/…`, `chore/…` depuis `main`, fusion en squash.
+- Messages au format Conventional Commits, en français.
+- Le hook `pre-commit` lance ESLint et Prettier sur les fichiers indexés.
