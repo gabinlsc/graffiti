@@ -2,6 +2,7 @@ import { API_PREFIX } from '@opengraffiti/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import pkg from '../package.json' with { type: 'json' };
 import type { Env } from './config/env.js';
+import { type Database, pingDatabase } from './db/prisma.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { registerErrorHandling } from './plugins/errors.js';
 
@@ -12,8 +13,16 @@ const REDACTED_PATHS = [
   'res.headers["set-cookie"]',
 ];
 
-/** Construit l'application Fastify sans la démarrer (utilisé aussi par les tests). */
-export async function buildApp(env: Env): Promise<FastifyInstance> {
+export interface AppDeps {
+  env: Env;
+  db: Database;
+}
+
+/**
+ * Construit l'application Fastify sans la démarrer (utilisé aussi par les tests).
+ * La connexion à la base est fournie de l'extérieur : l'appelant en garde la maîtrise.
+ */
+export async function buildApp({ env, db }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
       level: env.LOG_LEVEL,
@@ -29,7 +38,7 @@ export async function buildApp(env: Env): Promise<FastifyInstance> {
 
   await app.register(
     (api) => {
-      healthRoutes(api, pkg.version);
+      healthRoutes(api, { version: pkg.version, pingDatabase: () => pingDatabase(db) });
     },
     { prefix: API_PREFIX },
   );

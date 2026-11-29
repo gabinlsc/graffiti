@@ -19,9 +19,15 @@ export function HomePage() {
         {health.isError && (
           <StatusDot tone="error" label="Le bâtiment est injoignable pour le moment." />
         )}
-        {health.isSuccess && (
-          <StatusDot tone="ok" label={`Bâtiment ouvert · version ${health.data.version}`} />
-        )}
+        {health.isSuccess &&
+          (health.data.status === 'ok' ? (
+            <StatusDot tone="ok" label={`Bâtiment ouvert · version ${health.data.version}`} />
+          ) : (
+            <StatusDot
+              tone="error"
+              label="Le bâtiment est en maintenance, reviens dans un instant."
+            />
+          ))}
       </p>
     </main>
   );

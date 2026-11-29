@@ -23,12 +23,32 @@ describe('HomePage', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
-        Promise.resolve(Response.json({ status: 'ok', version: '0.1.0', uptimeSeconds: 3 })),
+        Promise.resolve(
+          Response.json({ status: 'ok', version: '0.1.0', uptimeSeconds: 3, database: 'ok' }),
+        ),
       ),
     );
     renderPage();
     expect(screen.getByRole('heading', { name: 'OpenGraffiti' })).toBeInTheDocument();
     expect(await screen.findByText(/version 0\.1\.0/)).toBeInTheDocument();
+  });
+
+  it('signale une maintenance quand la base est indisponible', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json({
+            status: 'degraded',
+            version: '0.1.0',
+            uptimeSeconds: 3,
+            database: 'unavailable',
+          }),
+        ),
+      ),
+    );
+    renderPage();
+    expect(await screen.findByText(/maintenance/)).toBeInTheDocument();
   });
 
   it('signale un serveur injoignable', async () => {
