@@ -6,7 +6,7 @@ export function HomePage() {
   const health = useHealth();
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-8 px-4 text-center">
+    <main className="flex flex-1 flex-col items-center justify-center gap-8 px-4 text-center">
       <h1 className="font-tag text-6xl text-neon-cyan drop-shadow-[0_0_18px_rgba(34,227,240,0.45)] sm:text-8xl">
         {APP_NAME}
       </h1>
