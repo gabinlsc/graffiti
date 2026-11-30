@@ -22,6 +22,18 @@ describe('loadEnv', () => {
     expect(() => loadEnv({ ...base, PORT: '99999' })).toThrow(/PORT/);
   });
 
+  it('exige SMTP_URL quand le transport est smtp', () => {
+    expect(() => loadEnv({ ...base, MAIL_TRANSPORT: 'smtp' })).toThrow(/SMTP_URL/);
+    expect(
+      loadEnv({ ...base, MAIL_TRANSPORT: 'smtp', SMTP_URL: 'smtp://mail.local:587' }).SMTP_URL,
+    ).toBe('smtp://mail.local:587');
+  });
+
+  it('lit les booléens textuels', () => {
+    expect(loadEnv({ ...base, RATE_LIMIT_ENABLED: 'false' }).RATE_LIMIT_ENABLED).toBe(false);
+    expect(loadEnv(base).RATE_LIMIT_ENABLED).toBe(true);
+  });
+
   it('refuse une URL de base qui n’est pas MariaDB', () => {
     expect(() => loadEnv({ ...base, DATABASE_URL: 'postgres://u:p@h/db' })).toThrow(/DATABASE_URL/);
   });
