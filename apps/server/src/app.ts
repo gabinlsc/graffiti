@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import pkg from '../package.json' with { type: 'json' };
 import type { Env } from './config/env.js';
 import { type Database, pingDatabase } from './db/prisma.js';
+import { buildingRoutes } from './modules/building/building.routes.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { registerErrorHandling } from './plugins/errors.js';
 
@@ -39,6 +40,7 @@ export async function buildApp({ env, db }: AppDeps): Promise<FastifyInstance> {
   await app.register(
     (api) => {
       healthRoutes(api, { version: pkg.version, pingDatabase: () => pingDatabase(db) });
+      buildingRoutes(api, { db, mediaBaseUrl: env.MEDIA_BASE_URL });
     },
     { prefix: API_PREFIX },
   );

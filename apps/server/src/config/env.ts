@@ -11,6 +11,14 @@ const envSchema = z.object({
     error: 'doit être une URL mysql:// ou mariadb://',
   }),
   DATABASE_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
+  /** Graine du bâtiment : même graine, même bâtiment. Ne jamais la changer après le premier seed. */
+  BUILDING_SEED: z.string().trim().min(1).max(128).default('vertigo'),
+  /** Préfixe public des fichiers servis par Nginx depuis le stockage. */
+  MEDIA_BASE_URL: z
+    .string()
+    .min(1)
+    .default('/media')
+    .transform((value) => value.replace(/\/+$/, '')),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -5,6 +5,7 @@
   },
   "include": [
     "src",
+    "prisma/seed.ts",
     "vitest.config.ts",
     "vitest.int.config.ts",
     "tsup.config.ts",
