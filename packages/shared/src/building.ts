@@ -157,3 +157,26 @@ export const floorResponseSchema = z.object({
   walls: z.array(floorWallSchema),
 });
 export type FloorResponse = z.infer<typeof floorResponseSchema>;
+
+/** `GET /walls/:code` : un mur et l'étage où il se trouve (URL profondes). */
+export const wallDetailResponseSchema = z.object({
+  buildingId: z.number().int(),
+  buildingSlug: z.string(),
+  floorIndex: z.number().int(),
+  floorName: z.string(),
+  wall: floorWallSchema,
+});
+export type WallDetailResponse = z.infer<typeof wallDetailResponseSchema>;
+
+/**
+ * `GET /buildings/:id/exterior` : l'enveloppe du bâtiment vue de dehors.
+ * Murs de façade et du toit (avec leurs graffs), fenêtres et volumes du toit.
+ */
+export const exteriorResponseSchema = z.object({
+  buildingId: z.number().int(),
+  levels: z.array(z.object({ index: z.number().int(), elevation: z.number() })),
+  walls: z.array(floorWallSchema),
+  windows: z.array(decorSchema),
+  roofStructure: z.array(boxSchema),
+});
+export type ExteriorResponse = z.infer<typeof exteriorResponseSchema>;

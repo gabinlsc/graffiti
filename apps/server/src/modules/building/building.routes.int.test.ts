@@ -2,7 +2,9 @@ import {
   BUILDING_CONFIG,
   apiErrorSchema,
   buildingResponseSchema,
+  exteriorResponseSchema,
   floorResponseSchema,
+  wallDetailResponseSchema,
 } from '@opengraffiti/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -120,6 +122,39 @@ describe('routes du bâtiment', () => {
       /^\/media\/graffs\/\d+\/thumb\.webp$/,
     );
     expect(byCode.get(hiddenCode)?.currentVersion).toMatchObject({ hidden: true, textures: null });
+  });
+
+  it('renvoie le détail d’un mur et son étage', async () => {
+    const res = await app.inject({ url: `/api/v1/walls/${lockedCode}` });
+    expect(res.statusCode).toBe(200);
+    const detail = wallDetailResponseSchema.parse(res.json());
+    expect(detail).toMatchObject({
+      floorIndex: 7,
+      floorName: '7e étage',
+      buildingSlug: BUILDING_CONFIG.slug,
+    });
+    expect(detail.wall).toMatchObject({ code: lockedCode, status: 'in_progress' });
+
+    const missing = await app.inject({ url: '/api/v1/walls/B1-F07-Z99-W99' });
+    expect(missing.statusCode).toBe(404);
+    const invalid = await app.inject({ url: '/api/v1/walls/pas-un-code' });
+    expect(invalid.statusCode).toBe(400);
+  });
+
+  it('renvoie l’enveloppe extérieure du bâtiment', async () => {
+    const res = await app.inject({ url: `/api/v1/buildings/${BUILDING_CONFIG.slug}/exterior` });
+    expect(res.statusCode).toBe(200);
+    const exterior = exteriorResponseSchema.parse(res.json());
+    const generated = generatedBuilding(SEED);
+    const expected = generated.floors
+      .flatMap((f) => f.zones.flatMap((z) => z.walls))
+      .filter((w) => w.exterior);
+
+    expect(exterior.walls).toHaveLength(expected.length);
+    expect(exterior.walls.every((w) => w.exterior)).toBe(true);
+    expect(exterior.levels).toHaveLength(15);
+    expect(exterior.windows.length).toBeGreaterThan(100);
+    expect(exterior.roofStructure).toEqual(generated.floors.at(-1)?.structure);
   });
 
   it('répond 404 pour un bâtiment ou un étage inexistant', async () => {
