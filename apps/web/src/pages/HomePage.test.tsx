@@ -1,18 +1,6 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createQueryClient } from '../app/queryClient';
-import { HomePage } from './HomePage';
-
-function renderPage() {
-  const client = createQueryClient();
-  client.setDefaultOptions({ queries: { retry: false } });
-  return render(
-    <QueryClientProvider client={client}>
-      <HomePage />
-    </QueryClientProvider>,
-  );
-}
+import { anonymous, mockApi, renderAt } from '../test/render';
 
 describe('HomePage', () => {
   afterEach(() => {
@@ -20,34 +8,28 @@ describe('HomePage', () => {
   });
 
   it('affiche la version quand le serveur répond', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve(
-          Response.json({ status: 'ok', version: '0.1.0', uptimeSeconds: 3, database: 'ok' }),
-        ),
-      ),
-    );
-    renderPage();
+    mockApi({
+      'GET /me': anonymous,
+      'GET /health': () =>
+        Response.json({ status: 'ok', version: '0.1.0', uptimeSeconds: 3, database: 'ok' }),
+    });
+    renderAt('/');
     expect(screen.getByRole('heading', { name: 'OpenGraffiti' })).toBeInTheDocument();
     expect(await screen.findByText(/version 0\.1\.0/)).toBeInTheDocument();
   });
 
   it('signale une maintenance quand la base est indisponible', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve(
-          Response.json({
-            status: 'degraded',
-            version: '0.1.0',
-            uptimeSeconds: 3,
-            database: 'unavailable',
-          }),
-        ),
-      ),
-    );
-    renderPage();
+    mockApi({
+      'GET /me': anonymous,
+      'GET /health': () =>
+        Response.json({
+          status: 'degraded',
+          version: '0.1.0',
+          uptimeSeconds: 3,
+          database: 'unavailable',
+        }),
+    });
+    renderAt('/');
     expect(await screen.findByText(/maintenance/)).toBeInTheDocument();
   });
 
@@ -56,7 +38,13 @@ describe('HomePage', () => {
       'fetch',
       vi.fn(() => Promise.reject(new TypeError('réseau'))),
     );
-    renderPage();
+    renderAt('/');
     expect(await screen.findByText(/injoignable/)).toBeInTheDocument();
+  });
+
+  it('affiche une page dédiée pour une URL inconnue', async () => {
+    mockApi({ 'GET /me': anonymous });
+    renderAt('/nulle-part');
+    expect(await screen.findByRole('heading', { name: 'Mur introuvable' })).toBeInTheDocument();
   });
 });

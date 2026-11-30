@@ -32,5 +32,6 @@ export function testEnv(): Env {
     WEB_ORIGIN: 'http://localhost:5173',
     DATABASE_URL: testDatabaseUrl(),
     DATABASE_POOL_SIZE: '5',
+    RATE_LIMIT_ENABLED: 'false',
   });
 }
