@@ -1,0 +1,328 @@
+// Schéma de données OpenGraffiti (MariaDB 11).
+// Les horodatages sont en DATETIME(3) : précision milliseconde, indispensable aux baux de verrou.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ─── Comptes ────────────────────────────────────────────────────────────────
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+model User {
+  id              String    @id @default(cuid())
+  pseudo          String    @unique @db.VarChar(20)
+  /// Pseudo en minuscules : garantit l'unicité insensible à la casse.
+  pseudoLower     String    @unique @map("pseudo_lower") @db.VarChar(20)
+  email           String    @unique @db.VarChar(254)
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.DateTime(3)
+  passwordHash    String    @map("password_hash") @db.VarChar(255)
+  role            Role      @default(USER)
+  bio             String?   @db.VarChar(280)
+  avatarKey       String?   @map("avatar_key") @db.VarChar(255)
+  /// Palette personnelle de l'éditeur (liste de couleurs hexadécimales).
+  palette         Json?
+  bannedUntil     DateTime? @map("banned_until") @db.DateTime(3)
+  banReason       String?   @map("ban_reason") @db.VarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  sessions   Session[]
+  authTokens AuthToken[]
+  locks      WallLock[]
+  drafts     Draft[]
+  versions   GraffVersion[]
+  likes      Like[]
+  reports    Report[]       @relation("reporter")
+
+  @@map("users")
+}
+
+model Session {
+  /// Empreinte SHA-256 de l'identifiant porté par le cookie (jamais l'identifiant en clair).
+  id         String   @id @db.VarChar(64)
+  userId     String   @map("user_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime @map("expires_at") @db.DateTime(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.DateTime(3)
+  userAgent  String?  @map("user_agent") @db.VarChar(255)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+enum AuthTokenPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+/// Jetons à usage unique envoyés par email (vérification, réinitialisation).
+model AuthToken {
+  /// Empreinte SHA-256 du jeton envoyé par email.
+  tokenHash String           @id @map("token_hash") @db.VarChar(64)
+  userId    String           @map("user_id")
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   AuthTokenPurpose
+  expiresAt DateTime         @map("expires_at") @db.DateTime(3)
+  usedAt    DateTime?        @map("used_at") @db.DateTime(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("auth_tokens")
+}
+
+// ─── Bâtiment ───────────────────────────────────────────────────────────────
+
+model Building {
+  id     Int     @id @default(autoincrement())
+  slug   String  @unique @db.VarChar(64)
+  name   String  @db.VarChar(120)
+  seed   String  @db.VarChar(128)
+  floors Floor[]
+
+  @@map("buildings")
+}
+
+model Floor {
+  id         Int      @id @default(autoincrement())
+  buildingId Int      @map("building_id")
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  /// -1 = sous-sol, 0 = rez-de-chaussée, … N = toit.
+  index      Int
+  name       String   @db.VarChar(60)
+  zones      Zone[]
+
+  @@unique([buildingId, index])
+  @@map("floors")
+}
+
+enum ZoneKind {
+  ROOM
+  CORRIDOR
+  STAIRWELL
+  FACADE
+  ROOF
+  BASEMENT
+}
+
+model Zone {
+  id      Int      @id @default(autoincrement())
+  floorId Int      @map("floor_id")
+  floor   Floor    @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  kind    ZoneKind
+  code    String   @db.VarChar(16)
+  /// Rectangle englobant au sol : { x, z, width, depth } en mètres.
+  bounds  Json
+  walls   Wall[]
+
+  @@unique([floorId, code])
+  @@map("zones")
+}
+
+enum SurfaceType {
+  CONCRETE
+  BRICK
+  PLASTER
+  METAL_SHUTTER
+  TILE
+  WOOD_BOARD
+}
+
+enum WallStatus {
+  FREE
+  LOCKED
+  PUBLISHED
+}
+
+model Wall {
+  id               Int            @id @default(autoincrement())
+  /// Code lisible et stable, utilisé dans les URL : B1-F07-Z03-W12.
+  code             String         @unique @db.VarChar(32)
+  zoneId           Int            @map("zone_id")
+  zone             Zone           @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  posX             Float          @map("pos_x")
+  posY             Float          @map("pos_y")
+  posZ             Float          @map("pos_z")
+  yaw              Float
+  widthM           Float          @map("width_m")
+  heightM          Float          @map("height_m")
+  canvasW          Int            @map("canvas_w")
+  canvasH          Int            @map("canvas_h")
+  surface          SurfaceType
+  exterior         Boolean
+  /// Statut d'affichage. Un mur publié dont l'auteur prépare une nouvelle version reste
+  /// PUBLISHED : la présence d'un WallLock suffit à savoir qu'il est en cours d'édition.
+  status           WallStatus     @default(FREE)
+  currentVersionId String?        @unique @map("current_version_id")
+  currentVersion   GraffVersion?  @relation("current", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  versions         GraffVersion[] @relation("history")
+  lock             WallLock?
+  drafts           Draft[]
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([zoneId, status])
+  @@index([status])
+  @@map("walls")
+}
+
+// ─── Verrous et brouillons ──────────────────────────────────────────────────
+
+enum LockState {
+  EDITING
+  IDLE
+}
+
+/// Verrou d'édition. La clé primaire wallId garantit, au niveau de la BDD,
+/// qu'il ne peut exister qu'un seul verrou par mur.
+model WallLock {
+  wallId         Int       @id @map("wall_id")
+  wall           Wall      @relation(fields: [wallId], references: [id], onDelete: Cascade)
+  userId         String    @map("user_id")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId      String    @map("session_id") @db.VarChar(64)
+  /// Jeton secret (32 octets en base64url) exigé par toute opération d'édition.
+  token          String    @unique @db.VarChar(64)
+  state          LockState
+  /// Jeton de clôture : incrémenté à chaque changement de propriétaire ou de session.
+  version        Int
+  acquiredAt     DateTime  @map("acquired_at") @db.DateTime(3)
+  leaseExpiresAt DateTime  @map("lease_expires_at") @db.DateTime(3)
+  holdExpiresAt  DateTime? @map("hold_expires_at") @db.DateTime(3)
+  lastHeartbeat  DateTime  @map("last_heartbeat") @db.DateTime(3)
+
+  @@index([userId])
+  @@index([state, leaseExpiresAt])
+  @@index([state, holdExpiresAt])
+  @@map("wall_locks")
+}
+
+enum DraftStatus {
+  ACTIVE
+  ABANDONED
+}
+
+model Draft {
+  id           String      @id @default(cuid())
+  wallId       Int         @map("wall_id")
+  wall         Wall        @relation(fields: [wallId], references: [id], onDelete: Cascade)
+  userId       String      @map("user_id")
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Version du verrou au moment de l'écriture : rejet des sauvegardes périmées.
+  lockVersion  Int         @map("lock_version")
+  /// Clé du fichier binaire des traits dans le stockage.
+  strokesKey   String      @map("strokes_key") @db.VarChar(255)
+  layersMeta   Json        @map("layers_meta")
+  snapshotKeys Json        @map("snapshot_keys")
+  status       DraftStatus @default(ACTIVE)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+  expiresAt    DateTime?   @map("expires_at") @db.DateTime(3)
+
+  @@unique([wallId, userId, lockVersion])
+  @@index([userId, status])
+  @@index([status, expiresAt])
+  @@map("drafts")
+}
+
+// ─── Graffs publiés ─────────────────────────────────────────────────────────
+
+model GraffVersion {
+  id          String   @id @default(cuid())
+  wallId      Int      @map("wall_id")
+  wall        Wall     @relation("history", fields: [wallId], references: [id], onDelete: Cascade)
+  currentOf   Wall?    @relation("current")
+  authorId    String   @map("author_id")
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  title       String?  @db.VarChar(60)
+  description String?  @db.VarChar(280)
+  tags        Json
+  strokesKey  String   @map("strokes_key") @db.VarChar(255)
+  fullKey     String   @map("full_key") @db.VarChar(255)
+  mediumKey   String   @map("medium_key") @db.VarChar(255)
+  thumbKey    String   @map("thumb_key") @db.VarChar(255)
+  /// Compteur dénormalisé, mis à jour dans la même transaction que la table Like.
+  likeCount   Int      @default(0) @map("like_count")
+  /// Masqué par la modération (signalements ou décision d'un modérateur).
+  hidden      Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  likes       Like[]
+  reports     Report[]
+
+  @@index([wallId, createdAt])
+  @@index([authorId])
+  @@index([createdAt])
+  @@index([likeCount])
+  @@map("graff_versions")
+}
+
+model Like {
+  userId    String       @map("user_id")
+  versionId String       @map("version_id")
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version   GraffVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@id([userId, versionId])
+  @@index([versionId])
+  @@map("likes")
+}
+
+// ─── Modération ─────────────────────────────────────────────────────────────
+
+enum ReportReason {
+  HATE
+  SEXUAL
+  PERSONAL_DATA
+  SPAM
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+model Report {
+  id         String       @id @default(cuid())
+  versionId  String       @map("version_id")
+  version    GraffVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  reporterId String       @map("reporter_id")
+  reporter   User         @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reason     ReportReason
+  comment    String?      @db.VarChar(500)
+  status     ReportStatus @default(OPEN)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([versionId, reporterId])
+  @@index([status, createdAt])
+  @@map("reports")
+}
+
+/// Journal des actions sensibles. Volontairement sans clé étrangère :
+/// l'historique doit survivre à la suppression des utilisateurs ou des graffs.
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?  @map("actor_id")
+  action    String   @db.VarChar(64)
+  target    String   @db.VarChar(128)
+  payload   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@index([action, createdAt])
+  @@index([target])
+  @@map("audit_logs")
+}

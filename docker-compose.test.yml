@@ -1,0 +1,18 @@
+# Base jetable pour les tests d'intégration : données en mémoire, port distinct de la base de dev.
+services:
+  mariadb-test:
+    image: mariadb:11.8
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: opengraffiti_test
+      MARIADB_USER: opengraffiti
+      MARIADB_PASSWORD: opengraffiti
+    ports:
+      - '127.0.0.1:3307:3306'
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      interval: 3s
+      timeout: 5s
+      retries: 30

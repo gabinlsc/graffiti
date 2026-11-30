@@ -4,3 +4,4 @@ coverage
 .turbo
 pnpm-lock.yaml
 storage
+apps/server/src/generated
