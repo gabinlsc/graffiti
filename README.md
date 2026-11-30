@@ -16,6 +16,7 @@ pnpm install
 cp .env.example .env
 pnpm db:up        # MariaDB de développement (Docker)
 pnpm db:migrate   # applique les migrations
+pnpm db:seed      # génère le bâtiment (idempotent)
 pnpm dev
 ```
 
