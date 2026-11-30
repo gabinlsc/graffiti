@@ -15,6 +15,7 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
+    seed: 'tsx prisma/seed.ts',
   },
   // `prisma generate` n'a pas besoin de base : l'URL n'est exigée que par les commandes de migration.
   ...(databaseUrl !== undefined && { datasource: { url: databaseUrl } }),
