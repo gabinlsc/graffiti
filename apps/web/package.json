@@ -15,11 +15,17 @@
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource/rubik-spray-paint": "^5.3.0",
     "@opengraffiti/shared": "workspace:*",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
     "@tanstack/react-query": "^5.108.4",
+    "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3",
-    "zod": "^4.6.7"
+    "three": "0.187.0",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -28,6 +34,7 @@
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",

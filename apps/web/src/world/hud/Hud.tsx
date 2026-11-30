@@ -1,0 +1,148 @@
+import type { BuildingResponse } from '@opengraffiti/shared';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { Link } from 'react-router';
+import { floorQuery } from '../../api/building';
+import { wallLabel } from '../format';
+import { FADE_MS, useWorld } from '../store';
+import { FloorPicker } from './FloorPicker';
+import { FloorPlan } from './FloorPlan';
+import { TouchControls } from './TouchControls';
+
+function HudButton({
+  label,
+  shortcut,
+  onClick,
+  active,
+}: {
+  label: string;
+  shortcut?: string;
+  onClick: () => void;
+  active?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-keyshortcuts={shortcut}
+      className="rounded-lg border border-concrete-700 bg-concrete-950/80 px-3 py-1.5 text-sm backdrop-blur hover:border-neon-cyan focus-visible:outline-2 focus-visible:outline-neon-cyan aria-pressed:border-neon-cyan aria-pressed:text-neon-cyan"
+    >
+      {label}
+      {shortcut !== undefined && <kbd className="ml-1.5 text-xs text-concrete-400">{shortcut}</kbd>}
+    </button>
+  );
+}
+
+/** Étiquette du mur survolé, au-dessus du viseur. */
+function HoverLabel() {
+  const hovered = useWorld((state) => state.hovered);
+  if (hovered === null) return null;
+  return (
+    <div className="absolute left-1/2 top-[calc(50%-4rem)] -translate-x-1/2 rounded-lg bg-concrete-950/85 px-3 py-1.5 text-sm whitespace-nowrap shadow-lg">
+      {wallLabel(hovered, new Date())}
+    </div>
+  );
+}
+
+/** Aide de première visite : disparaît dès que la souris est verrouillée une fois. */
+function FirstVisitHint() {
+  const hasLocked = useWorld((state) => state.hasLocked);
+  if (hasLocked) return null;
+  return (
+    <div className="absolute bottom-6 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl bg-concrete-950/85 px-4 py-3 text-center text-sm">
+      <span className="pointer-coarse:hidden">
+        Clique pour regarder autour · <kbd>Z Q S D</kbd> ou <kbd>W A S D</kbd> pour avancer ·{' '}
+        <kbd>Maj</kbd> pour courir · <kbd>M</kbd> pour le plan · <kbd>Échap</kbd> pour libérer la
+        souris
+      </span>
+      <span className="hidden pointer-coarse:inline">
+        Joystick à gauche pour avancer, glisse à droite pour regarder.
+      </span>
+    </div>
+  );
+}
+
+export function Hud({ building }: { building: BuildingResponse }) {
+  const current = useWorld((state) => state.floor);
+  const locked = useWorld((state) => state.pointerLocked);
+  const fading = useWorld((state) => state.fading);
+  const planOpen = useWorld((state) => state.planOpen);
+  const pickerOpen = useWorld((state) => state.floorPickerOpen);
+  const togglePlan = useWorld((state) => state.togglePlan);
+  const togglePicker = useWorld((state) => state.toggleFloorPicker);
+  const floor = useQuery(floorQuery(current));
+  const floorName = building.floors.find((f) => f.index === current)?.name ?? '';
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.target instanceof HTMLElement &&
+        ['INPUT', 'TEXTAREA'].includes(event.target.tagName)
+      )
+        return;
+      if (event.code === 'KeyM' || event.key === 'm' || event.key === 'M') {
+        if (document.pointerLockElement !== null) document.exitPointerLock();
+        togglePlan();
+      } else if (event.key === 'Escape') {
+        togglePlan(false);
+        togglePicker(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [togglePlan, togglePicker]);
+
+  return (
+    <div className="pointer-events-none absolute inset-0 select-none">
+      <header className="pointer-events-auto absolute inset-x-0 top-0 flex items-center justify-between gap-2 px-4 py-3">
+        <div className="flex items-center gap-3">
+          <Link to="/" className="font-tag text-xl text-neon-cyan">
+            OpenGraffiti
+          </Link>
+          <span className="rounded-lg bg-concrete-950/80 px-3 py-1.5 text-sm" aria-live="polite">
+            {floorName}
+          </span>
+        </div>
+        <nav aria-label="Navigation dans le bâtiment" className="flex gap-2">
+          <HudButton
+            label="Plan"
+            shortcut="M"
+            active={planOpen}
+            onClick={() => {
+              togglePlan();
+            }}
+          />
+          <HudButton
+            label="Étages"
+            active={pickerOpen}
+            onClick={() => {
+              togglePicker();
+            }}
+          />
+        </nav>
+      </header>
+
+      {locked && (
+        <div
+          aria-hidden="true"
+          className="absolute left-1/2 top-1/2 size-1.5 -translate-1/2 rounded-full bg-concrete-100/80"
+        />
+      )}
+      <HoverLabel />
+      <FirstVisitHint />
+      <TouchControls />
+
+      {planOpen && floor.data !== undefined && <FloorPlan floor={floor.data} />}
+      {pickerOpen && <FloorPicker building={building} />}
+
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-black transition-opacity"
+        style={{ opacity: fading ? 1 : 0, transitionDuration: `${String(FADE_MS / 2)}ms` }}
+      />
+    </div>
+  );
+}
