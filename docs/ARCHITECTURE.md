@@ -83,6 +83,37 @@ autour du centre de la zone.
 - `GET /api/v1/buildings/:id/floors/:index` : zones, décor et murs avec leur statut d'affichage
   (`free`, `in_progress`, `published`), l'auteur du verrou et la version publiée.
 
+## Comptes et authentification
+
+- **Mots de passe** : argon2id (19 Mio, 2 passes). En plus de la longueur (10 à 128), ils sont
+  refusés s'ils figurent dans la liste embarquée (`common-passwords.ts`), s'ils dérivent d'un mot
+  courant décoré (« Motdepasse2024! », « P@ssw0rd!! »), s'ils ont moins de 4 caractères
+  distincts ou s'ils contiennent le pseudo ou l'email.
+- **Sessions** : jeton aléatoire de 32 octets dans un cookie `httpOnly`, `SameSite=Lax`,
+  `Secure` en production. La table `sessions` ne stocke que l'empreinte SHA-256. Nouvel
+  identifiant à chaque connexion (l'ancienne session est détruite), expiration glissante de
+  30 jours (prolongée au plus une fois par heure), déconnexion de toutes les sessions possible.
+- **Jetons email** (`auth_tokens`) : vérification d'email (24 h) et réinitialisation (1 h),
+  stockés hachés, consommés par une mise à jour conditionnelle (un lien ne sert qu'une fois,
+  même cliqué deux fois en parallèle). Un nouveau jeton invalide les précédents.
+- **Réinitialisation** : la robustesse du mot de passe est vérifiée avant de consommer le lien ;
+  puis, en une transaction, mot de passe changé, email marqué vérifié, sessions fermées.
+- **Mot de passe oublié** : réponse identique qu'un compte existe ou non. Connexion : même
+  message et même coût (empreinte factice vérifiée) pour un compte inconnu ou un mauvais mot de
+  passe.
+- **Bannissement** : connexion refusée, sessions existantes inutilisables (`ACCOUNT_BANNED`).
+- **Rôles** : `requireUser`, `requireVerifiedUser` (pour peindre) et `requireRole` (un admin est
+  aussi modérateur). Premier admin : `node dist/set-role.js <pseudo> ADMIN` (journalisé).
+- **Emails** : `MAIL_TRANSPORT=console` (affichés sur la sortie standard) ou `smtp`
+  (`SMTP_URL`). Les logs structurés ne contiennent jamais d'adresse complète ni de lien.
+- **CSRF** : toute requête autre que GET/HEAD/OPTIONS doit porter un `Origin` (ou à défaut un
+  `Referer`) égal à `WEB_ORIGIN`, sinon `403 ORIGIN_REJECTED`.
+- **Rate limit** : 5 tentatives par minute et par IP sur les routes d'authentification,
+  3 renvois de lien par 10 minutes.
+
+Pages front (URL françaises) : `/connexion`, `/inscription`, `/verifier-email`,
+`/mot-de-passe-oublie`, `/reinitialiser-mot-de-passe`.
+
 ## Conventions transverses
 
 - Toutes les routes REST sont sous `/api/v1`.

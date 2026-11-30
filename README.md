@@ -34,6 +34,19 @@ pnpm dev
 | `pnpm test`      | Tests Vitest                                             |
 | `pnpm format`    | Formatage Prettier                                       |
 
+## Comptes en développement
+
+Avec `MAIL_TRANSPORT=console`, les emails (vérification, mot de passe oublié) s'affichent dans
+le terminal de `pnpm dev` : il suffit d'ouvrir le lien affiché.
+
+Donner un rôle à un compte (par exemple le premier administrateur) :
+
+```bash
+pnpm --filter server exec tsx --env-file=../../.env src/cli/set-role.ts <pseudo> ADMIN
+```
+
+En production : `node dist/set-role.js <pseudo> ADMIN` depuis `apps/server`.
+
 ## Organisation
 
 ```
