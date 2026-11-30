@@ -1,0 +1,10 @@
+# Analyse de secrets : chemins exclus car ils contiennent des mots de passe factices par nature.
+# - Les tests utilisent des identifiants de démonstration, jamais de vrais secrets.
+# - La liste de mots de passe courants sert précisément à refuser ces mots de passe.
+version: 2
+secret:
+  ignored_paths:
+    - '**/*.test.ts'
+    - '**/*.test.tsx'
+    - 'apps/server/src/test/**'
+    - 'apps/server/src/modules/auth/common-passwords.ts'
