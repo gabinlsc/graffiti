@@ -18,6 +18,27 @@ describe('HomePage', () => {
     expect(await screen.findByText(/version 0\.1\.0/)).toBeInTheDocument();
   });
 
+  it('affiche les compteurs de murs et l’entrée du bâtiment', async () => {
+    mockApi({
+      'GET /me': anonymous,
+      'GET /buildings/vertigo': () =>
+        Response.json({
+          id: 1,
+          slug: 'vertigo',
+          name: 'La Friche Vertigo',
+          footprint: { width: 48, depth: 24 },
+          floorHeight: 3.5,
+          walls: { total: 1000, free: 551, inProgress: 37, published: 412 },
+          floors: [],
+        }),
+    });
+    renderAt('/');
+    expect(
+      await screen.findByText('412 murs peints · 37 en cours · 551 libres'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Entrer' })).toHaveAttribute('href', '/batiment');
+  });
+
   it('signale une maintenance quand la base est indisponible', async () => {
     mockApi({
       'GET /me': anonymous,
