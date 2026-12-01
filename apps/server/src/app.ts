@@ -15,6 +15,8 @@ import { startDraftPurge } from './jobs/draftPurge.js';
 import { startLockReaper } from './jobs/lockReaper.js';
 import { draftRoutes } from './modules/drafts/draft.routes.js';
 import { publishRoutes } from './modules/publish/publish.routes.js';
+import { moderationRoutes } from './modules/moderation/moderation.routes.js';
+import { ModerationService } from './modules/moderation/moderation.service.js';
 import { registerOpenGraph } from './modules/social/openGraph.js';
 import { socialRoutes } from './modules/social/social.routes.js';
 import { SocialService } from './modules/social/social.service.js';
@@ -121,6 +123,7 @@ export async function buildApp({
     app.log,
   );
   const social = new SocialService(db, storage, clock, env.MEDIA_BASE_URL);
+  const moderation = new ModerationService(db, locks, realtime, clock, env.MEDIA_BASE_URL, app.log);
   app.decorate('services', { locks, drafts, realtime, sessions });
   if (env.WEB_INDEX_PATH !== undefined) {
     registerOpenGraph(app, {
@@ -154,6 +157,7 @@ export async function buildApp({
       draftRoutes(api, { drafts, clock });
       publishRoutes(api, { publisher, clock });
       socialRoutes(api, { social, clock });
+      moderationRoutes(api, { moderation, clock });
       done();
     },
     { prefix: API_PREFIX },

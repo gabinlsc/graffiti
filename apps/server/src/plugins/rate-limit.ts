@@ -29,4 +29,10 @@ export const RATE_LIMITS = {
     timeWindow: '1 minute',
     keyGenerator: (request: FastifyRequest) => request.auth?.user.id ?? request.ip,
   },
+  /** Signalements : par utilisateur, pour éviter les campagnes de masquage. */
+  report: {
+    max: 10,
+    timeWindow: '1 hour',
+    keyGenerator: (request: FastifyRequest) => request.auth?.user.id ?? request.ip,
+  },
 } as const;
