@@ -45,6 +45,8 @@ install -d -o root -g "$APP_USER" -m 0750 "$ENV_DIR"
 install -d -o root -g root -m 0700 /var/backups/opengraffiti
 install -d -m 0755 /var/www/certbot
 
+systemctl enable --now nginx
+
 log "Base de données"
 systemctl enable --now mariadb
 if [[ ! -f $ENV_FILE ]]; then
@@ -83,7 +85,7 @@ NGINX
   ln -sfn /etc/nginx/sites-available/opengraffiti-bootstrap /etc/nginx/sites-enabled/opengraffiti-bootstrap
   rm -f /etc/nginx/sites-enabled/default
   nginx -t
-  systemctl reload nginx
+  systemctl reload-or-restart nginx
   certbot certonly --webroot -w /var/www/certbot -d "$DOMAIN" \
     --email "$EMAIL" --agree-tos --no-eff-email --non-interactive \
     --deploy-hook "systemctl reload nginx"

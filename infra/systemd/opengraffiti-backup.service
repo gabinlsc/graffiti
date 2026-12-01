@@ -4,6 +4,6 @@ After=mariadb.service
 
 [Service]
 Type=oneshot
-ExecStart=/srv/opengraffiti/current/infra/backup/backup.sh
+ExecStart=/bin/bash /srv/opengraffiti/current/infra/backup/backup.sh
 Nice=10
 IOSchedulingClass=idle

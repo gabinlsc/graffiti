@@ -12,6 +12,8 @@ APP_USER=opengraffiti
 APP_DIR=/srv/opengraffiti
 ENV_FILE=/etc/opengraffiti/opengraffiti.env
 KEEP_RELEASES=5
+# Pile des versions réellement mises en service, la dernière ligne étant celle en service.
+DEPLOYED_LOG=$APP_DIR/deployed.log
 
 log() { printf '\n==> %s\n' "$*"; }
 fail() { echo "ERREUR : $*" >&2; exit 1; }
@@ -66,6 +68,8 @@ install_system_files() {
   local tmp
   tmp=$(mktemp -d)
   sed "s/__DOMAIN__/${domain}/g" "$release/infra/nginx/opengraffiti.conf" > "$tmp/site"
+  # Noyau sans IPv6 : Nginx refuserait de démarrer sur les adresses [::].
+  if [[ ! -e /proc/net/if_inet6 ]]; then sed -i '/listen \[::\]/d' "$tmp/site"; fi
   sed "s/__DOMAIN__/${domain}/g" "$release/infra/nginx/opengraffiti-headers.conf" > "$tmp/headers"
   if ! cmp -s "$tmp/site" /etc/nginx/sites-available/opengraffiti \
     || ! cmp -s "$tmp/headers" /etc/nginx/snippets/opengraffiti-headers.conf; then
@@ -77,11 +81,17 @@ install_system_files() {
     ln -sfn /etc/nginx/sites-available/opengraffiti /etc/nginx/sites-enabled/opengraffiti
     rm -f /etc/nginx/sites-enabled/default
     if nginx -t; then
-      systemctl reload nginx
+      systemctl reload-or-restart nginx
     else
       echo "Configuration Nginx refusée : l'ancienne est remise en place." >&2
-      [[ -f $tmp/site.previous ]] && install -m 0644 "$tmp/site.previous" /etc/nginx/sites-available/opengraffiti
-      [[ -f $tmp/headers.previous ]] && install -m 0644 "$tmp/headers.previous" /etc/nginx/snippets/opengraffiti-headers.conf
+      if [[ -f $tmp/site.previous ]]; then
+        install -m 0644 "$tmp/site.previous" /etc/nginx/sites-available/opengraffiti
+      else
+        rm -f /etc/nginx/sites-enabled/opengraffiti /etc/nginx/sites-available/opengraffiti
+      fi
+      if [[ -f $tmp/headers.previous ]]; then
+        install -m 0644 "$tmp/headers.previous" /etc/nginx/snippets/opengraffiti-headers.conf
+      fi
       rm -rf "$tmp"
       fail "nginx -t a échoué."
     fi
@@ -90,15 +100,19 @@ install_system_files() {
 }
 
 if [[ ${1:-} == --rollback ]]; then
-  current=$(readlink -f "$APP_DIR/current")
-  # Les versions sont nommées par date : la plus récente avant celle en service.
-  previous=$(find "$APP_DIR/releases" -mindepth 1 -maxdepth 1 -type d -printf '%p\n' \
-    | sort -r | awk -v cur="$current" 'found { print; exit } $0 == cur { found = 1 }')
-  [[ -n $previous ]] || fail "aucune version précédente."
-  log "Retour à $(basename "$previous")"
-  switch_to "$previous"
+  [[ -f $DEPLOYED_LOG ]] || fail "aucun historique de mise en service."
+  current=$(basename "$(readlink -f "$APP_DIR/current")")
+  # Dernière version mise en service avant celle-ci, et toujours présente sur le disque.
+  previous=$(tac "$DEPLOYED_LOG" | awk -v cur="$current" '$0 != cur' \
+    | while read -r id; do [[ -d $APP_DIR/releases/$id ]] && { echo "$id"; break; }; done)
+  [[ -n $previous ]] || fail "aucune version précédente disponible."
+  log "Retour à $previous"
+  switch_to "$APP_DIR/releases/$previous"
   healthy || fail "la version précédente ne répond pas non plus."
-  echo "Version en service : $(basename "$previous")"
+  # La version abandonnée sort de la pile : un second retour remonte encore d'un cran.
+  grep -vxF "$current" "$DEPLOYED_LOG" > "$DEPLOYED_LOG.next" || true
+  mv "$DEPLOYED_LOG.next" "$DEPLOYED_LOG"
+  echo "Version en service : $previous"
   exit 0
 fi
 
@@ -134,6 +148,10 @@ if ! healthy; then
   fi
   fail "déploiement annulé."
 fi
+
+grep -vxF "$(basename "$release")" "$DEPLOYED_LOG" > "$DEPLOYED_LOG.next" 2>/dev/null || true
+basename "$release" >> "$DEPLOYED_LOG.next"
+mv "$DEPLOYED_LOG.next" "$DEPLOYED_LOG"
 
 log "Ménage (on garde les $KEEP_RELEASES dernières versions)"
 find "$APP_DIR/releases" -mindepth 1 -maxdepth 1 -type d -printf '%p\n' \
