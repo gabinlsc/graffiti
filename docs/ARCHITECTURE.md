@@ -117,7 +117,14 @@ Pages front (URL françaises) : `/connexion`, `/inscription`, `/verifier-email`,
 ## Scène 3D (`apps/web/src/world`)
 
 - **Chargement** : Three.js, R3F et drei sont dans un module chargé à la demande
-  (`WorldCanvas`), absent des pages de compte. Sans WebGL, la page explique pourquoi.
+  (`WorldCanvas`) ; aucun module hors de `world/scene` ne les importe (le fond de l'éditeur
+  passe par `world/surfacePainters`, sans Three.js). L'éditeur et la modération sont eux aussi
+  chargés à la demande.
+- **Vue en plan** (`world/flat`) : sans WebGL, ou sur demande (bouton « Vue 2D », mémorisé dans
+  le navigateur), le bâtiment s'affiche étage par étage : sélecteur d'étage, plan SVG dont
+  chaque mur est un bouton, liste filtrable des murs (libres, en cours, publiés) avec leur
+  vignette. Mêmes URL et même panneau latéral que la 3D, mises à jour en direct comprises : on
+  peut tout faire sans 3D, peindre compris.
 - **Vue extérieure** (accueil) : `GET /buildings/:id/exterior` donne en une requête les murs de
   façade et du toit, les fenêtres et les volumes du toit. Orbite lente (coupée avec « réduire les
   mouvements »), contrôles bornés (pas de passage sous le sol).
