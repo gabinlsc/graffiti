@@ -90,7 +90,10 @@ export function RegisterPage() {
       </form>
       <p className="mt-6 text-sm text-concrete-400">
         Déjà un compte ?{' '}
-        <Link to="/connexion" className="text-neon-cyan hover:underline">
+        <Link
+          to="/connexion"
+          className="text-neon-cyan underline underline-offset-2 hover:no-underline"
+        >
           Connecte-toi
         </Link>
       </p>

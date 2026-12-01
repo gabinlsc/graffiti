@@ -59,7 +59,10 @@ export function LoginPage() {
         </Link>
         <p>
           Pas encore de compte ?{' '}
-          <Link to="/inscription" className="text-neon-cyan hover:underline">
+          <Link
+            to="/inscription"
+            className="text-neon-cyan underline underline-offset-2 hover:no-underline"
+          >
             Inscris-toi
           </Link>
         </p>

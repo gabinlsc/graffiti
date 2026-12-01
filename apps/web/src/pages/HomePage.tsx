@@ -3,6 +3,7 @@ import { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router';
 import { useBuilding } from '../api/building';
 import { useHealth } from '../api/health';
+import { prefersSaveData, useIdle } from '../lib/useIdle';
 import { useBuildingCountersRealtime } from '../realtime/useFloorRealtime';
 import { StatusDot } from '../ui/StatusDot';
 import { hasWebGL } from '../world/webgl';
@@ -17,12 +18,14 @@ export function HomePage() {
   const health = useHealth();
   const building = useBuilding();
   useBuildingCountersRealtime();
-  const [webgl] = useState(hasWebGL);
+  // La 3D décorative attend que le texte soit affiché, et s'efface si l'on économise ses données.
+  const [webgl] = useState(() => hasWebGL() && !prefersSaveData());
+  const idle = useIdle();
   const walls = building.data?.walls;
 
   return (
     <main className="relative flex flex-1 flex-col items-center justify-center gap-8 overflow-hidden px-4 text-center">
-      {webgl && (
+      {webgl && idle && (
         <div aria-hidden="true" className="absolute inset-0 -z-10">
           <Suspense fallback={null}>
             <WorldCanvas mode="exterior" />
