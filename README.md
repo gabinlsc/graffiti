@@ -52,7 +52,8 @@ En production : `node dist/set-role.js <pseudo> ADMIN` depuis `apps/server`.
 ```
 apps/web         Front Vite + React 19 (+ scène 3D à venir)
 apps/server      API Fastify 5 (+ temps réel Socket.IO à venir)
-packages/shared  Types, schémas Zod et constantes partagés front/back
+packages/shared  Types, schémas Zod, constantes et codec des traits partagés front/back
+packages/brush-engine  Moteur de pinceaux déterministe (sans DOM), front et serveur
 docs/            Architecture, verrouillage, décisions, déploiement
 ```
 
