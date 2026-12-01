@@ -151,6 +151,40 @@ ménage périodique, onglets multiples. La passerelle Socket.IO (`apps/server/sr
 partage le port de l'API (`/socket.io/`), s'authentifie par le cookie de session et limite le
 débit de chaque événement par connexion.
 
+## Moteur de pinceaux et format des traits
+
+- **`packages/shared/src/strokes.ts`** : modèle d'un trait (outil, calque, graine, couleur,
+  taille, opacité, embout, tolérance, pochoir, points `x, y, pression, temps`) et bornes dures
+  (200 000 traits, 10 000 points par trait, 8 calques).
+- **`packages/shared/src/stroke-codec.ts`** : format binaire `OGS1`. Coordonnées au quart de
+  pixel, deltas en varints zigzag, pression sur un octet, temps en millisecondes, le tout en
+  deflate (fflate, identique navigateur et Node). `quantizeStroke` applique la perte de
+  précision dès la saisie : l'aperçu local et le re-rendu serveur partent des mêmes nombres.
+  Le décodage valide tout et ne renvoie jamais un résultat partiel.
+- **`packages/brush-engine`** : rasteriseur logiciel pur (aucun DOM, aucun canvas) qui peint
+  dans des `Raster` RGBA. Il n'utilise que `+ − × ÷` et `√`, exactement arrondis par la norme
+  IEEE 754 : les mêmes traits donnent **les mêmes pixels** dans tous les navigateurs, dans un
+  Web Worker et sur le serveur. Le hasard (dispersion, coulures, irrégularités) vient d'un
+  générateur entier initialisé par la graine du trait ; la loi normale est approchée par une
+  somme d'uniformes (pas de `log` ni de `cos`, dont les derniers bits varient selon les moteurs).
+- **Outils** :
+  - bombe : nuage de gouttelettes, plus chargé quand le geste est lent ; embouts fin, moyen,
+    large et calligraphique ; coulures quand le geste reste immobile plus de 400 ms ;
+  - marqueur, pinceau (largeur et opacité selon la pression), rouleau ;
+  - pochoir : la bombe à travers un masque de la bibliothèque ou importé ;
+  - gomme, qui retire la peinture du calque ;
+  - pot de peinture, par tolérance sur le calque courant.
+
+  Le stabilisateur (`smoothPoints`) et les formes (`shapePoints`) produisent des points
+  ordinaires, rendus comme n'importe quel trait.
+
+- **Rendu d'un trait** : il est tracé dans une couverture (rectangle englobant), puis appliqué
+  en une fois au calque : les dabs qui se chevauchent ne créent pas de surépaisseur.
+- **Calques** : `compositeLayers` applique les modes normal, multiply, screen et overlay
+  (formules W3C), avec opacité et visibilité.
+- **Non-régression** : une scène de référence a une empreinte de pixels figée dans les tests ;
+  si elle change, des graffs déjà publiés ne seraient plus rendus à l'identique.
+
 ## Conventions transverses
 
 - Toutes les routes REST sont sous `/api/v1`.
