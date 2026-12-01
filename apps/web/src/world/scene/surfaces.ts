@@ -111,6 +111,24 @@ const PAINTERS: Record<SurfaceType, (ctx: CanvasRenderingContext2D) => void> = {
   },
 };
 
+const dataUrls = new Map<SurfaceType, string>();
+
+/** Image de la surface (2 m × 2 m), pour le fond de l'éditeur. */
+export function surfaceDataUrl(surface: SurfaceType): string {
+  let url = dataUrls.get(surface);
+  if (url === undefined) {
+    const canvas = document.createElement('canvas');
+    canvas.width = SIZE;
+    canvas.height = SIZE;
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) return '';
+    PAINTERS[surface](ctx);
+    url = canvas.toDataURL('image/png');
+    dataUrls.set(surface, url);
+  }
+  return url;
+}
+
 function makeTexture(surface: SurfaceType): CanvasTexture | null {
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
