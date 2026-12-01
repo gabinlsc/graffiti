@@ -26,6 +26,8 @@ export const ERROR_CODES = [
   'NOTHING_TO_PUBLISH',
   'RENDER_FAILED',
   'PAYLOAD_TOO_LARGE',
+  'OWN_GRAFF',
+  'SELF_ACTION',
   'INTERNAL_ERROR',
 ] as const;
 
