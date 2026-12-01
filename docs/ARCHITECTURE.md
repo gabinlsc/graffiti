@@ -185,6 +185,33 @@ débit de chaque événement par connexion.
 - **Non-régression** : une scène de référence a une empreinte de pixels figée dans les tests ;
   si elle change, des graffs déjà publiés ne seraient plus rendus à l'identique.
 
+## Éditeur (`apps/web/src/editor`)
+
+- **Document** (`document.ts`, sans DOM) :
+  - 8 calques au plus, rangés dans des emplacements stables (0 → 7) que les traits
+    référencent : réordonner ne réécrit aucun trait ;
+  - un calque « Esquisse », jamais publié ;
+  - historique = liste des traits. Annuler reconstruit le seul calque concerné depuis son dernier
+    instantané (pris tous les 50 traits du calque, 6 gardés au plus), donc au plus 49 traits à
+    rejouer ; rétablir rejoue un trait. La suppression d'un calque ne s'annule pas (confirmation).
+- **Saisie** (`canvas/EditorCanvas.tsx`) :
+  - événements pointeur fusionnés (`getCoalescedEvents`), pression du stylet ;
+  - stabilisateur appliqué en direct, Maj pour une ligne droite, formes, pochoir posé au premier
+    appui, pipette (outil ou Alt), pot de peinture ;
+  - le point de relâchement porte l'heure réelle : rester immobile avant de lever fait couler.
+- **Aperçu exact** : le calque est copié au début du trait ; à chaque image, sa zone est restaurée
+  puis le trait en cours est rejoué avec le moteur. Ce que l'on voit en traçant est donc
+  exactement le rendu final, sans saut au relâchement. Seule la zone touchée est recomposée.
+- **Vue** : zoom de 10 % à 800 % (molette, pincement), déplacement (espace + glisser, bouton du
+  milieu, deux doigts), « Ajuster », mini-carte cliquable, image de référence locale (blob,
+  jamais envoyée). La toile repose sur la texture du mur, qui transparaît légèrement à travers
+  la peinture.
+- **Web Worker** (`workers/render.worker.ts`) : rejoue tous les traits hors du fil principal
+  (export PNG, ouverture d'un brouillon) ; les traits lui sont transférés au format binaire.
+- **Raccourcis** (`shortcuts.ts`, testés) : outils par position de touche (B, M, P, R, S, L, E,
+  G, I), `[`/`]` taille, `1`–`9`/`0` pression, Ctrl/Cmd+Z, Ctrl/Cmd+Maj+Z, Ctrl/Cmd+0, Tab, `?`.
+- **Mobile** : barre d'outils en bas, réglages dans un panneau escamotable, gestes à deux doigts.
+
 ## Conventions transverses
 
 - Toutes les routes REST sont sous `/api/v1`.

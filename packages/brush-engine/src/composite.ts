@@ -63,32 +63,53 @@ function blendChannel(mode: BlendMode, backdrop: number, source: number): number
   }
 }
 
+export interface Region {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /**
  * Aplatit les calques visibles, du plus bas au plus haut, dans `target`
- * (qui doit être vide ou contenir le fond voulu).
+ * (qui doit être vide ou contenir le fond voulu). Avec `region`, seul ce rectangle est
+ * recalculé : l'éditeur ne recompose que la zone touchée par le trait en cours.
  */
-export function compositeLayers(target: Raster, layers: readonly LayerInput[]): Raster {
+export function compositeLayers(
+  target: Raster,
+  layers: readonly LayerInput[],
+  region?: Region,
+): Raster {
   const out = target.data;
+  const x0 = Math.max(0, Math.floor(region?.x ?? 0));
+  const y0 = Math.max(0, Math.floor(region?.y ?? 0));
+  const x1 = Math.min(target.width, Math.ceil((region?.x ?? 0) + (region?.width ?? target.width)));
+  const y1 = Math.min(
+    target.height,
+    Math.ceil((region?.y ?? 0) + (region?.height ?? target.height)),
+  );
   for (const layer of layers) {
     if (!layer.visible || layer.opacity <= 0) continue;
     if (layer.raster.width !== target.width || layer.raster.height !== target.height) {
       throw new RangeError('Tous les calques doivent avoir la taille de la toile.');
     }
     const src = layer.raster.data;
-    for (let i = 0; i < out.length; i += 4) {
-      const sa = ((src[i + 3] ?? 0) / 255) * layer.opacity;
-      if (sa <= 0) continue;
-      const ba = (out[i + 3] ?? 0) / 255;
-      const outA = sa + ba * (1 - sa);
-      for (let c = 0; c < 3; c++) {
-        const cs = (src[i + c] ?? 0) / 255;
-        const cb = (out[i + c] ?? 0) / 255;
-        // Couleur mélangée là où les deux couches se recouvrent, couleur source seule ailleurs.
-        const mixed = (1 - ba) * cs + ba * blendChannel(layer.blend, cb, cs);
-        const value = (sa * mixed + ba * (1 - sa) * cb) / outA;
-        out[i + c] = clampByte(value * 255);
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const i = (y * target.width + x) * 4;
+        const sa = ((src[i + 3] ?? 0) / 255) * layer.opacity;
+        if (sa <= 0) continue;
+        const ba = (out[i + 3] ?? 0) / 255;
+        const outA = sa + ba * (1 - sa);
+        for (let c = 0; c < 3; c++) {
+          const cs = (src[i + c] ?? 0) / 255;
+          const cb = (out[i + c] ?? 0) / 255;
+          // Couleur mélangée là où les deux couches se recouvrent, couleur source seule ailleurs.
+          const mixed = (1 - ba) * cs + ba * blendChannel(layer.blend, cb, cs);
+          out[i + c] = clampByte(((sa * mixed + ba * (1 - sa) * cb) / outA) * 255);
+        }
+        out[i + 3] = clampByte(outA * 255);
       }
-      out[i + 3] = clampByte(outA * 255);
     }
   }
   return target;

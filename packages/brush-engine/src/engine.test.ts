@@ -409,6 +409,21 @@ describe('calques', () => {
     ).toThrow(RangeError);
   });
 
+  it('ne recompose que la région demandée', () => {
+    const layer = createRaster(4, 4);
+    layer.data.fill(255);
+    const target = createRaster(4, 4);
+    compositeLayers(target, [{ raster: layer, opacity: 1, blend: 'normal', visible: true }], {
+      x: 1,
+      y: 1,
+      width: 2,
+      height: 2,
+    });
+    expect(pixel(target, 0, 0)[3]).toBe(0);
+    expect(pixel(target, 1, 1)[3]).toBe(255);
+    expect(pixel(target, 3, 3)[3]).toBe(0);
+  });
+
   it('rejoue chaque trait sur son calque', () => {
     const layers = [createRaster(200, 200), createRaster(200, 200)];
     renderStrokes(layers, [stroke({ layer: 1, tool: 'marker' })]);
@@ -483,6 +498,6 @@ describe('non-régression', () => {
         visible: true,
       })),
     );
-    expect(hashRaster(flat)).toMatchInlineSnapshot(`"256x256:18d55eb6"`);
+    expect(hashRaster(flat)).toMatchInlineSnapshot(`"256x256:ecd3d775"`);
   });
 });

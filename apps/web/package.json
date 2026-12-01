@@ -14,6 +14,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource/rubik-spray-paint": "^5.3.0",
+    "@opengraffiti/brush-engine": "workspace:*",
     "@opengraffiti/shared": "workspace:*",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
