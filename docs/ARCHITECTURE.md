@@ -324,6 +324,22 @@ brouillons).
   et filtrable (graffs, comptes, verrous). Le journal n'a pas de clé étrangère : il survit à la
   suppression des comptes et des graffs.
 
+## Accessibilité et performance
+
+Mesures Lighthouse 12 sur le build de production (profil mobile simulé, décembre 2026) :
+
+| Page      | Performance | Accessibilité | Bonnes pratiques | Référencement |
+| --------- | ----------- | ------------- | ---------------- | ------------- |
+| Accueil   | 55          | 100           | 100              | 100           |
+| Connexion | 87          | 100           | 100              | 100           |
+| Explorer  | 86          | 100           | 100              | 92            |
+
+Le score de performance de l'accueil est mesuré sans carte graphique (rendu WebGL logiciel) :
+chaque image de la vue 3D y compte comme une longue tâche. Le contenu, lui, s'affiche en
+2,8 s (FCP) et 3,0 s (LCP), avant que la 3D ne démarre au repos du navigateur. Pour mesurer :
+`pnpm build`, API lancée, `vite preview --port 5173` dans `apps/web`, puis
+`npx lighthouse http://localhost:5173/`.
+
 ## Conventions transverses
 
 - Toutes les routes REST sont sous `/api/v1`.
