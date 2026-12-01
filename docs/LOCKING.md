@@ -95,6 +95,13 @@ avec accusé) ou par l'API (`POST /walls/:code/lock/heartbeat`) en secours. Une 
 conditionnelle prolonge le bail ; elle remet aussi en édition un verrou en attente si le réseau
 est revenu avant la fin du délai de garde.
 
+### Page quittée
+
+À la fermeture de l'onglet ou en quittant l'atelier, le navigateur envoie
+`POST /walls/:code/lock/pause` (avec `keepalive`) : le verrou passe tout de suite en `IDLE` avec
+son délai de garde, sans attendre la fin du bail. Rouvrir le mur dans un nouvel onglet le reprend
+alors directement, au lieu d'afficher « ouvert dans un autre onglet » pendant 90 secondes.
+
 ### Onglets multiples
 
 Chaque onglet a un identifiant d'édition (`editSessionId`, UUID dans `sessionStorage`). Ouvrir le

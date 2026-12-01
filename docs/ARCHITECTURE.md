@@ -212,6 +212,35 @@ débit de chaque événement par connexion.
   G, I), `[`/`]` taille, `1`–`9`/`0` pression, Ctrl/Cmd+Z, Ctrl/Cmd+Maj+Z, Ctrl/Cmd+0, Tab, `?`.
 - **Mobile** : barre d'outils en bas, réglages dans un panneau escamotable, gestes à deux doigts.
 
+## Brouillons
+
+- **Stockage** (`apps/server/src/storage`) : interface `StorageDriver`, implémentée sur disque
+  local (`STORAGE_DIR`) avec écritures atomiques (fichier temporaire puis renommage) et clés
+  vérifiées (aucune sortie du dossier possible). Un pilote S3 pourra la remplacer.
+- **Format** : un fichier de traits binaire par brouillon (`drafts/<id>/strokes.bin`) et, pour
+  certains calques, un instantané de pixels RGBA compressés sans perte (`layer-<slot>.bin`)
+  associé au nombre de traits du calque qu'il contient.
+- **Sauvegarde par delta** (`PATCH /walls/:code/draft`) : « garde les `keep` premiers traits,
+  ajoute ceux-ci ». Une annulation raccourcit simplement `keep`. Le jeton et la version du
+  verrou sont exigés et la ligne du verrou est bloquée pendant l'écriture : un onglet dépossédé
+  ne peut plus rien enregistrer. Si le serveur a moins de traits que prévu, il répond
+  `DRAFT_CONFLICT` avec son nombre de traits et le client renvoie depuis ce point.
+- **Client** (`apps/web/src/drafts`) :
+  - `DraftSync` (pur, testé) suit les traits enregistrés et le préfixe stable, enregistre toutes
+    les 10 s, au passage en arrière-plan, à la fermeture (`keepalive`) et au retour du réseau ;
+  - une seule sauvegarde à la fois, et ce qui est peint pendant l'envoi part au tour suivant ;
+  - en cas d'échec, tout le document est gardé dans IndexedDB (`og-editor/pending`) et proposé
+    à la réouverture : ajout des traits manquants, ou remplacement d'une version divergente ;
+  - instantanés des calques modifiés toutes les 2 minutes, compressés hors du rendu ;
+  - rechargement dans le Web Worker, qui repart des instantanés et recrée les points de reprise
+    de l'undo ;
+  - `BroadcastChannel` : l'onglet qui reprend un mur fait taire l'ancien aussitôt, qui range ses
+    traits non enregistrés et prévient le nouveau.
+- **Quitter la page** met le verrou en attente immédiatement (`POST /walls/:code/lock/pause`) :
+  le mur reste réservé 30 minutes et se rouvre sans conflit dans un nouvel onglet.
+- **Brouillons abandonnés** : conservés 24 h, listés dans « Mes brouillons » (`/mes-brouillons`),
+  exportables en PNG, puis purgés par une tâche horaire.
+
 ## Conventions transverses
 
 - Toutes les routes REST sont sous `/api/v1`.
