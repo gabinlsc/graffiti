@@ -1,5 +1,4 @@
 import {
-  type BlendMode,
   type Raster,
   type Region,
   type RenderContext,
@@ -8,22 +7,14 @@ import {
   createRaster,
   renderStroke,
 } from '@opengraffiti/brush-engine';
-import { STROKE_LIMITS, type Stroke } from '@opengraffiti/shared';
+import { type LayerMetaDto, STROKE_LIMITS, type Stroke } from '@opengraffiti/shared';
 
 /**
  * Calque de l'éditeur. `slot` est l'emplacement stable (0 → 7) référencé par les traits :
  * réordonner les calques ne change que leur ordre d'affichage, jamais les traits.
+ * `sketch` : calque d'esquisse, visible dans l'éditeur, jamais publié.
  */
-export interface LayerMeta {
-  slot: number;
-  name: string;
-  visible: boolean;
-  locked: boolean;
-  opacity: number;
-  blend: BlendMode;
-  /** Calque d'esquisse : visible dans l'éditeur, jamais publié. */
-  sketch: boolean;
-}
+export type LayerMeta = LayerMetaDto;
 
 /** Instantané d'un calque après son n-ième trait, pour un undo sans tout rejouer. */
 interface Snapshot {
@@ -102,6 +93,33 @@ export class EditorDocument {
     private readonly context: RenderContext = {},
   ) {
     this.layers = layers.map((l) => ({ ...l }));
+  }
+
+  /**
+   * Document rechargé depuis un brouillon : calques déjà rendus (par le Web Worker) et
+   * points de reprise pour l'undo, sans rien rejouer sur le fil principal.
+   */
+  static restore(
+    width: number,
+    height: number,
+    layers: LayerMeta[],
+    strokes: Stroke[],
+    rasters: ReadonlyMap<number, Uint8ClampedArray<ArrayBuffer>>,
+    checkpoints: readonly {
+      slot: number;
+      slotCount: number;
+      data: Uint8ClampedArray<ArrayBuffer>;
+    }[],
+  ): EditorDocument {
+    const doc = new EditorDocument(width, height, layers);
+    doc.applied = [...strokes];
+    for (const [slot, data] of rasters) doc.rasters[slot] = { width, height, data };
+    for (const checkpoint of checkpoints) {
+      doc.snapshots.set(checkpoint.slot, [
+        { slotCount: checkpoint.slotCount, raster: { width, height, data: checkpoint.data } },
+      ]);
+    }
+    return doc;
   }
 
   get strokes(): readonly Stroke[] {
