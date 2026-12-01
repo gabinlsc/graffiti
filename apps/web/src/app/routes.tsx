@@ -4,6 +4,7 @@ import { EditorPage } from '../pages/EditorPage';
 import { ExplorePage } from '../pages/ExplorePage';
 import { HomePage } from '../pages/HomePage';
 import { ProfilePage } from '../pages/ProfilePage';
+import { ModerationPage } from '../pages/ModerationPage';
 import { MyDraftsPage } from '../pages/MyDraftsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { ForgotPasswordPage } from '../pages/account/ForgotPasswordPage';
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
       { path: '/mes-brouillons', element: <MyDraftsPage /> },
       { path: '/explorer', element: <ExplorePage /> },
       { path: '/graffeur/:pseudo', element: <ProfilePage /> },
+      { path: '/moderation', element: <ModerationPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
