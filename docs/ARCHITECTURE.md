@@ -241,6 +241,29 @@ débit de chaque événement par connexion.
 - **Brouillons abandonnés** : conservés 24 h, listés dans « Mes brouillons » (`/mes-brouillons`),
   exportables en PNG, puis purgés par une tâche horaire.
 
+## Publication
+
+`POST /walls/:code/publish` publie le dernier brouillon enregistré (le client force une
+sauvegarde juste avant) :
+
+1. verrou vérifié (jeton + version), brouillon relu ;
+2. **re-rendu serveur** avec le moteur de pinceaux, dans un `worker_thread` arrêté au-delà de
+   20 s : seuls les calques visibles hors esquisse sont publiés. Le serveur ne reçoit jamais
+   d'image du navigateur ;
+3. trois WebP produits par sharp (`full` à la taille de la toile, `medium` 1024 px, `thumb`
+   256 px), transparence conservée, sans métadonnées ; les traits publiés sont gardés pour le
+   time-lapse ;
+4. une transaction : nouvelle `GraffVersion`, mur `PUBLISHED` pointant dessus, verrou et
+   brouillon supprimés. Les versions précédentes restent consultables
+   (`GET /walls/:code/versions`) ;
+5. diffusion de `wall:published` à tout le bâtiment, plus `wall:status` à l'étage.
+
+Si le rendu échoue ou dépasse le délai, rien n'est modifié : le verrou reste valide. Dans la
+scène, le graff est un second plan transparent posé devant la surface du mur, et chaque
+visiteur le voit apparaître sans recharger. En production, Nginx sert `/media/` ; en
+développement, une route du serveur s'en charge (images des graffs seulement, jamais les
+brouillons).
+
 ## Conventions transverses
 
 - Toutes les routes REST sont sous `/api/v1`.

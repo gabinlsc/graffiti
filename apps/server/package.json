@@ -22,6 +22,7 @@
     "@fastify/cookie": "^11.1.5",
     "@fastify/rate-limit": "^11.3.0",
     "@node-rs/argon2": "^2.2.2",
+    "@opengraffiti/brush-engine": "workspace:*",
     "@opengraffiti/shared": "workspace:*",
     "@prisma/adapter-mariadb": "7.10.1",
     "@prisma/client": "7.10.1",
@@ -31,6 +32,7 @@
     "nodemailer": "^10.6.1",
     "pino": "^10.4.0",
     "pino-pretty": "^13.2.0",
+    "sharp": "^0.35.6",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },

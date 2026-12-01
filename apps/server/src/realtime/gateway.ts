@@ -3,6 +3,7 @@ import {
   type ClientToServerEvents,
   SOCKET_RATE_LIMITS,
   type ServerToClientEvents,
+  type WallPublishedEvent,
   WALL_CODE_PATTERN,
   editSessionIdSchema,
   lockTokenSchema,
@@ -212,6 +213,11 @@ export class RealtimeGateway implements LockNotifier {
   lockRevoked: LockNotifier['lockRevoked'] = (editSessionId, event) => {
     this.io.to(rooms.edit(editSessionId)).emit('lock:revoked', event);
   };
+
+  /** Publication : tout le bâtiment voit le graff apparaître. */
+  wallPublished(buildingId: number, event: WallPublishedEvent): void {
+    this.io.to(rooms.building(buildingId)).emit('wall:published', event);
+  }
 
   lockExpiring: LockNotifier['lockExpiring'] = (editSessionId, event) => {
     this.io.to(rooms.edit(editSessionId)).emit('lock:expiring', event);

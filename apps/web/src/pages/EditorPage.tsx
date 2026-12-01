@@ -1,5 +1,5 @@
-import type { LockRevokedReason } from '@opengraffiti/shared';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type LockRevokedReason, TAGS_MAX } from '@opengraffiti/shared';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMe } from '../api/auth';
 import { useWallDetail } from '../api/building';
@@ -9,7 +9,8 @@ import type { Recovery } from '../drafts/recovery';
 import { useDraftSession } from '../drafts/useDraftSession';
 import { Editor } from '../editor/Editor';
 import { useWallLock } from '../editor/useWallLock';
-import { Button, FormAlert } from '../ui/forms';
+import { publishWall } from '../api/locks';
+import { Button, FormAlert, TextField } from '../ui/forms';
 
 const REVOKED_TEXT: Record<LockRevokedReason, string> = {
   takeover:
@@ -62,6 +63,101 @@ const SYNC_TEXT: Record<SyncStatus, { label: string; tone: string }> = {
   stopped: { label: 'Enregistrement arrêté', tone: 'text-neon-magenta' },
 };
 
+const TAG_PATTERN = /^[\p{L}\p{N}_-]{2,24}$/u;
+
+/** Dialogue de publication : titre, description et tags facultatifs. */
+function PublishDialog({
+  dialog,
+  publishing,
+  error,
+  onPublish,
+}: {
+  dialog: RefObject<HTMLDialogElement | null>;
+  publishing: boolean;
+  error: string | null;
+  onPublish: (form: { title: string; description: string; tags: string[] }) => void;
+}) {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [tags, setTags] = useState('');
+  const tagList = tags
+    .split(/[,\s]+/)
+    .map((t) => t.trim().toLowerCase())
+    .filter((t) => t !== '');
+  const invalidTag = tagList.find((t) => !TAG_PATTERN.test(t));
+  const tooMany = new Set(tagList).size > TAGS_MAX;
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="publish-title"
+      className="m-auto w-full max-w-md rounded-2xl border border-concrete-700 bg-concrete-950 p-6 text-concrete-100 backdrop:bg-black/70"
+    >
+      <form
+        method="dialog"
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (invalidTag !== undefined || tooMany) return;
+          onPublish({ title, description, tags: [...new Set(tagList)] });
+        }}
+      >
+        <h2 id="publish-title" className="font-tag text-2xl text-neon-cyan">
+          Publier ce graff
+        </h2>
+        <p className="text-sm text-concrete-400">
+          Il apparaîtra aussitôt dans le bâtiment, signé de ton pseudo. L’esquisse et les calques
+          masqués ne sont pas publiés.
+        </p>
+        <TextField
+          label="Titre (facultatif)"
+          value={title}
+          maxLength={60}
+          onChange={(e) => {
+            setTitle(e.target.value);
+          }}
+        />
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          Description (facultative)
+          <textarea
+            value={description}
+            maxLength={280}
+            rows={3}
+            onChange={(e) => {
+              setDescription(e.target.value);
+            }}
+            className="rounded-lg border border-concrete-700 bg-concrete-900 px-3 py-2 font-normal outline-none focus:border-neon-cyan"
+          />
+        </label>
+        <TextField
+          label="Tags (facultatifs, 5 au plus)"
+          value={tags}
+          placeholder="néon, lettrage, friche"
+          error={
+            invalidTag !== undefined
+              ? `Tag invalide : « ${invalidTag} »`
+              : tooMany
+                ? `${String(TAGS_MAX)} tags au plus.`
+                : undefined
+          }
+          onChange={(e) => {
+            setTags(e.target.value);
+          }}
+        />
+        {error !== null && <FormAlert tone="error">{error}</FormAlert>}
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => dialog.current?.close()}>
+            Continuer à peindre
+          </Button>
+          <Button type="submit" disabled={publishing}>
+            {publishing ? 'Publication…' : 'Publier'}
+          </Button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
 function RecoveryBanner({
   recovery,
   onAccept,
@@ -103,7 +199,32 @@ function Workshop({ code, userId }: { code: string; userId: string }) {
   });
   const { stop } = session;
   const dialog = useRef<HTMLDialogElement>(null);
+  const publishDialog = useRef<HTMLDialogElement>(null);
   const [releaseError, setReleaseError] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+
+  const onPublish = async (form: { title: string; description: string; tags: string[] }) => {
+    if (grant === null) return;
+    setPublishing(true);
+    setPublishError(null);
+    try {
+      // Le serveur publie le brouillon enregistré : il doit être parfaitement à jour.
+      await session.flush();
+      if (!session.isSynced())
+        throw new Error(
+          'Enregistrement impossible pour l’instant : vérifie ta connexion et réessaie.',
+        );
+      await publishWall(code, { token: grant.token, version: grant.version, ...form });
+      await session.finish();
+      publishDialog.current?.close();
+      void navigate(`/mur/${code}`);
+    } catch (error) {
+      setPublishError(error instanceof Error ? error.message : 'Publication impossible.');
+    } finally {
+      setPublishing(false);
+    }
+  };
 
   // Verrou perdu : plus d'enregistrement possible, le travail reste sur l'appareil.
   const lost = phase.kind === 'revoked';
@@ -186,9 +307,21 @@ function Workshop({ code, userId }: { code: string; userId: string }) {
           <Button variant="ghost" onClick={() => dialog.current?.showModal()}>
             Abandonner
           </Button>
+          <Button
+            disabled={session.doc === null || session.doc.strokes.length === 0}
+            onClick={() => publishDialog.current?.showModal()}
+          >
+            Publier
+          </Button>
         </>
       }
     >
+      <PublishDialog
+        dialog={publishDialog}
+        publishing={publishing}
+        error={publishError}
+        onPublish={(form) => void onPublish(form)}
+      />
       {phase.secondsLeft !== null && (
         <div className="p-2">
           <FormAlert tone="error">

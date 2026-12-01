@@ -1,6 +1,8 @@
 import type { BuildingResponse } from '@opengraffiti/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import type { WallPublishedEvent } from '@opengraffiti/shared';
+import { useEffect, useState } from 'react';
+import { getSocket } from '../../realtime/socket';
 import { Link } from 'react-router';
 import { floorQuery } from '../../api/building';
 import { wallLabel } from '../format';
@@ -42,6 +44,41 @@ function HoverLabel() {
     <div className="absolute left-1/2 top-[calc(50%-4rem)] -translate-x-1/2 rounded-lg bg-concrete-950/85 px-3 py-1.5 text-sm whitespace-nowrap shadow-lg">
       {wallLabel(hovered, new Date())}
     </div>
+  );
+}
+
+/** Annonce discrète des graffs publiés pendant la visite. */
+function PublishedToast() {
+  const [last, setLast] = useState<WallPublishedEvent | null>(null);
+  useEffect(() => {
+    const socket = getSocket();
+    let timer: number | undefined;
+    const onPublished = (event: WallPublishedEvent) => {
+      setLast(event);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        setLast(null);
+      }, 6000);
+    };
+    socket.on('wall:published', onPublished);
+    return () => {
+      socket.off('wall:published', onPublished);
+      window.clearTimeout(timer);
+    };
+  }, []);
+  if (last === null) return null;
+  return (
+    <Link
+      to={`/mur/${last.wallCode}`}
+      role="status"
+      className="pointer-events-auto absolute bottom-20 right-4 flex max-w-xs items-center gap-3 rounded-xl bg-concrete-950/90 p-2 pr-4 text-sm shadow-lg"
+    >
+      <img src={last.thumbUrl} alt="" className="size-12 rounded object-cover" />
+      <span>
+        Nouveau graff de <strong>{last.author.pseudo}</strong>
+        {last.title !== null && ` : « ${last.title} »`}
+      </span>
+    </Link>
   );
 }
 
@@ -133,6 +170,7 @@ export function Hud({ building }: { building: BuildingResponse }) {
       )}
       <HoverLabel />
       <FirstVisitHint />
+      <PublishedToast />
       <TouchControls />
 
       {planOpen && floor.data !== undefined && <FloorPlan floor={floor.data} />}

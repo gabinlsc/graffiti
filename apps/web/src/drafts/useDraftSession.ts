@@ -295,6 +295,15 @@ export function useDraftSession(
     await sync.current?.flush();
   }, []);
 
+  /** Tout est-il enregistré sur le serveur ? (indispensable avant de publier) */
+  const isSynced = useCallback(() => sync.current?.dirty === false, []);
+
+  /** Graff publié : le brouillon n'existe plus, rien à garder sur l'appareil. */
+  const finish = useCallback(async () => {
+    await sync.current?.stop();
+    if (wall !== undefined) await store.current.delete(wall.code).catch(() => undefined);
+  }, [wall]);
+
   return {
     doc,
     status,
@@ -305,5 +314,7 @@ export function useDraftSession(
     dismissRecovery,
     stop,
     flush,
+    isSynced,
+    finish,
   };
 }

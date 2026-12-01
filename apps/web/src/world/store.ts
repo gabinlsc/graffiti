@@ -112,7 +112,8 @@ export const useWorld = create<WorldState>((set, get) => ({
     return pose;
   },
   setHovered: (wall) => {
-    if (get().hovered?.code !== wall?.code) set({ hovered: wall });
+    // Comparaison par référence : un mur mis à jour en direct (nouveau statut) remplace l'ancien.
+    if (get().hovered !== wall) set({ hovered: wall });
   },
   select: (code) => {
     set({ selectedCode: code });

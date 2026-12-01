@@ -6,6 +6,7 @@ import { buildApp } from '../app.js';
 import type { Env } from '../config/env.js';
 import type { Database } from '../db/prisma.js';
 import { MemoryMailer } from '../mail/mailer.js';
+import { type GraffRenderer, inProcessRenderer } from '../modules/publish/renderer.js';
 import { LocalStorageDriver } from '../storage/storage.js';
 import { testEnv } from './test-env.js';
 
@@ -38,13 +39,24 @@ export interface TestApp {
   ) => Promise<LightMyRequestResponse>;
 }
 
-export async function createTestApp(db: Database, overrides: Partial<Env> = {}): Promise<TestApp> {
+export async function createTestApp(
+  db: Database,
+  overrides: Partial<Env> = {},
+  renderer?: GraffRenderer,
+): Promise<TestApp> {
   const env = { ...testEnv(), ...overrides };
   const mailer = new MemoryMailer();
   const clock = new TestClock();
   // Chaque application de test écrit ses fichiers dans un dossier temporaire à part.
   const storage = new LocalStorageDriver(await mkdtemp(join(tmpdir(), 'og-test-storage-')));
-  const app = await buildApp({ env, db, mailer, clock: clock.now, storage });
+  const app = await buildApp({
+    env,
+    db,
+    mailer,
+    clock: clock.now,
+    storage,
+    renderer: renderer ?? inProcessRenderer,
+  });
   await app.ready();
   return {
     app,

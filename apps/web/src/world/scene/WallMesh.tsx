@@ -12,6 +12,8 @@ import { useGraffTexture } from './useGraffTexture';
 const OFFSET = 0.006;
 const COVERED = new MeshStandardMaterial({ color: '#6f6f72', roughness: 1 });
 const worldPosition = new Vector3();
+/** La peinture, juste devant la surface du mur. */
+const GRAFF_OFFSET = 0.004;
 /** Les contours ne doivent pas intercepter le survol. */
 const noRaycast = () => null;
 
@@ -52,8 +54,17 @@ export function WallMesh({ wall, highlighted, fixedLevel }: WallMeshProps) {
   });
 
   const graff = useGraffTexture(textures === null ? null : textures[level]);
+  // Le graff est transparent hors de la peinture : il se pose sur la surface du mur.
   const graffMaterial = useMemo(
-    () => (graff === null ? null : new MeshStandardMaterial({ map: graff, roughness: 0.9 })),
+    () =>
+      graff === null
+        ? null
+        : new MeshStandardMaterial({
+            map: graff,
+            roughness: 0.9,
+            transparent: true,
+            alphaTest: 0.01,
+          }),
     [graff],
   );
   useEffect(() => () => graffMaterial?.dispose(), [graffMaterial]);
@@ -76,6 +87,14 @@ export function WallMesh({ wall, highlighted, fixedLevel }: WallMeshProps) {
       rotation={[0, wall.yaw, 0]}
       userData={{ kind: 'wall', wall }}
     >
+      {graffMaterial !== null && wall.currentVersion?.hidden !== true && (
+        <mesh
+          geometry={geometry}
+          material={graffMaterial}
+          position={[0, 0, GRAFF_OFFSET]}
+          raycast={noRaycast}
+        />
+      )}
       {highlighted && <Edges color="#22e3f0" lineWidth={2} raycast={noRaycast} />}
       {!highlighted && wall.status === 'in_progress' && (
         <Edges color="#ff2bd6" raycast={noRaycast} />

@@ -14,7 +14,11 @@ import { LockService, lockConfigFromEnv } from './modules/locks/lock.service.js'
 import { startDraftPurge } from './jobs/draftPurge.js';
 import { startLockReaper } from './jobs/lockReaper.js';
 import { draftRoutes } from './modules/drafts/draft.routes.js';
+import { publishRoutes } from './modules/publish/publish.routes.js';
+import { PublishService } from './modules/publish/publish.service.js';
+import { type GraffRenderer, WorkerRenderer } from './modules/publish/renderer.js';
 import { DraftService } from './modules/drafts/draft.service.js';
+import { registerDevMedia } from './storage/devMedia.js';
 import { LocalStorageDriver, type StorageDriver } from './storage/storage.js';
 import { RealtimeGateway } from './realtime/gateway.js';
 import { healthRoutes } from './modules/health/health.routes.js';
@@ -41,6 +45,8 @@ export interface AppDeps {
   startJobs?: boolean;
   /** Par défaut : disque local dans STORAGE_DIR. Les tests fournissent un dossier temporaire. */
   storage?: StorageDriver;
+  /** Par défaut : rendu dans un fil dédié. Les tests rendent dans le processus. */
+  renderer?: GraffRenderer;
 }
 
 /** Services exposés sur l'instance, pour les tâches planifiées et les tests. */
@@ -68,6 +74,7 @@ export async function buildApp({
   clock = systemClock,
   startJobs = false,
   storage = new LocalStorageDriver(env.STORAGE_DIR),
+  renderer = new WorkerRenderer(),
 }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
@@ -82,6 +89,7 @@ export async function buildApp({
 
   registerErrorHandling(app);
   registerOriginCheck(app, env.WEB_ORIGIN);
+
   await registerRateLimit(app, env.RATE_LIMIT_ENABLED);
 
   const sessions = new SessionService(db, clock);
@@ -99,7 +107,21 @@ export async function buildApp({
   const locks = new LockService(db, clock, lockConfigFromEnv(env), realtime, app.log);
   realtime.attachLocks(locks);
   const drafts = new DraftService(db, storage, locks, clock, app.log);
+  const publisher = new PublishService(
+    db,
+    storage,
+    locks,
+    renderer,
+    realtime,
+    clock,
+    env.MEDIA_BASE_URL,
+    app.log,
+  );
   app.decorate('services', { locks, drafts, realtime, sessions });
+
+  // En production, Nginx sert /media/ directement depuis le stockage. En développement et en
+  // test, le serveur s'en charge (derrière le proxy de Vite).
+  if (env.NODE_ENV !== 'production') registerDevMedia(app, storage);
 
   if (startJobs) {
     const stopReaper = startLockReaper(locks, env.LOCK_REAPER_INTERVAL_SECONDS * 1000, app.log);
@@ -118,6 +140,7 @@ export async function buildApp({
       authRoutes(api, { auth, sessions, env, clock });
       lockRoutes(api, { locks, clock });
       draftRoutes(api, { drafts, clock });
+      publishRoutes(api, { publisher, clock });
       done();
     },
     { prefix: API_PREFIX },
