@@ -264,6 +264,22 @@ visiteur le voit apparaître sans recharger. En production, Nginx sert `/media/`
 développement, une route du serveur s'en charge (images des graffs seulement, jamais les
 brouillons).
 
+## Social
+
+- **J'aime** (`POST`/`DELETE /graffs/:id/like`) : un par personne et par graff. La ligne du graff
+  est verrouillée en premier, puis `INSERT IGNORE` : ni doublon ni interblocage, et le compteur
+  dénormalisé n'évolue que si la ligne a vraiment été créée ou supprimée.
+- **Exploration** : derniers graffs visibles, plus aimés de la semaine (j'aime reçus ces
+  7 derniers jours), « Trouve-moi un mur » (mur libre au hasard, hors faces extérieures).
+- **Profils** `/graffeur/:pseudo` : bio modifiable par son propriétaire, murs peints avec leur
+  étage, total des j'aime.
+- **Time-lapse** : les traits publiés (`GET /graffs/:id/timelapse`) sont rejoués dans le
+  navigateur au rythme réel du geste, de ×1 à ×32. Chaque version garde ses calques publiés
+  (ordre, opacité, fusion) pour une recomposition fidèle.
+- **Partage** : avec `WEB_INDEX_PATH`, le serveur répond à `/mur/:code` par l'`index.html` du
+  front enrichi des balises Open Graph (titre, auteur, description, image moyenne). Nginx y envoie
+  les adresses `/mur/` en production.
+
 ## Conventions transverses
 
 - Toutes les routes REST sont sous `/api/v1`.
