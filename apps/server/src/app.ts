@@ -11,7 +11,11 @@ import { SessionService } from './modules/auth/sessions.js';
 import { buildingRoutes } from './modules/building/building.routes.js';
 import { lockRoutes } from './modules/locks/lock.routes.js';
 import { LockService, lockConfigFromEnv } from './modules/locks/lock.service.js';
+import { startDraftPurge } from './jobs/draftPurge.js';
 import { startLockReaper } from './jobs/lockReaper.js';
+import { draftRoutes } from './modules/drafts/draft.routes.js';
+import { DraftService } from './modules/drafts/draft.service.js';
+import { LocalStorageDriver, type StorageDriver } from './storage/storage.js';
 import { RealtimeGateway } from './realtime/gateway.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { registerAuth } from './plugins/auth.js';
@@ -35,11 +39,14 @@ export interface AppDeps {
   clock?: Clock;
   /** Tâches planifiées (ménage des verrous). Désactivées par défaut : les tests les pilotent. */
   startJobs?: boolean;
+  /** Par défaut : disque local dans STORAGE_DIR. Les tests fournissent un dossier temporaire. */
+  storage?: StorageDriver;
 }
 
 /** Services exposés sur l'instance, pour les tâches planifiées et les tests. */
 export interface AppServices {
   locks: LockService;
+  drafts: DraftService;
   realtime: RealtimeGateway;
   sessions: SessionService;
 }
@@ -60,6 +67,7 @@ export async function buildApp({
   mailer,
   clock = systemClock,
   startJobs = false,
+  storage = new LocalStorageDriver(env.STORAGE_DIR),
 }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
@@ -90,12 +98,15 @@ export async function buildApp({
   const realtime = new RealtimeGateway(app, { env, db, sessions, clock });
   const locks = new LockService(db, clock, lockConfigFromEnv(env), realtime, app.log);
   realtime.attachLocks(locks);
-  app.decorate('services', { locks, realtime, sessions });
+  const drafts = new DraftService(db, storage, locks, clock, app.log);
+  app.decorate('services', { locks, drafts, realtime, sessions });
 
   if (startJobs) {
     const stopReaper = startLockReaper(locks, env.LOCK_REAPER_INTERVAL_SECONDS * 1000, app.log);
+    const stopPurge = startDraftPurge(drafts, 3_600_000, app.log);
     app.addHook('onClose', (_instance, done) => {
       stopReaper();
+      stopPurge();
       done();
     });
   }
@@ -106,6 +117,7 @@ export async function buildApp({
       buildingRoutes(api, { db, mediaBaseUrl: env.MEDIA_BASE_URL });
       authRoutes(api, { auth, sessions, env, clock });
       lockRoutes(api, { locks, clock });
+      draftRoutes(api, { drafts, clock });
       done();
     },
     { prefix: API_PREFIX },

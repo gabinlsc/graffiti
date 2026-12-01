@@ -42,6 +42,15 @@ export function lockRoutes(
     return locks.heartbeat(user, code, token);
   });
 
+  /** Page quittée : mise en attente immédiate (envoyée avec `keepalive` à la fermeture). */
+  app.post('/walls/:code/lock/pause', async (request, reply) => {
+    const { user } = requireVerifiedUser(request, clock);
+    const { code } = parseInput(wallParams, request.params);
+    const { token } = parseInput(lockTokenBodySchema, request.body);
+    await locks.pause(user, code, token);
+    return reply.status(204).send();
+  });
+
   app.delete('/walls/:code/lock', async (request, reply) => {
     const { user } = requireVerifiedUser(request, clock);
     const { code } = parseInput(wallParams, request.params);
