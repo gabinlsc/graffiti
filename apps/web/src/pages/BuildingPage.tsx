@@ -3,6 +3,7 @@ import { type ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } 
 import { Link, useNavigate, useParams } from 'react-router';
 import { useBuilding, useWallDetail } from '../api/building';
 import { errorMessage } from '../api/client';
+import { Building2D } from '../world/flat/Building2D';
 import { Hud } from '../world/hud/Hud';
 import { corridorSpawn } from '../world/hud/spawn';
 import { WallPanel } from '../world/hud/WallPanel';
@@ -60,6 +61,7 @@ export function BuildingPage() {
   const wall = useWallDetail(code ?? null);
   const navigate = useNavigate();
   const [webgl] = useState(hasWebGL);
+  const view2d = useWorld((state) => state.settings.view2d) || !webgl;
 
   const floor = useWorld((state) => state.floor);
   const selectedCode = useWorld((state) => state.selectedCode);
@@ -132,16 +134,6 @@ export function BuildingPage() {
     [],
   );
 
-  if (!webgl) {
-    return (
-      <FullScreenMessage title="Vue 3D indisponible">
-        <p className="max-w-md text-concrete-100/80">
-          Ton navigateur ou ton appareil ne permet pas d’afficher le bâtiment en 3D (WebGL désactivé
-          ou non pris en charge).
-        </p>
-      </FullScreenMessage>
-    );
-  }
   if (building.isError) {
     return (
       <FullScreenMessage title="Bâtiment injoignable">
@@ -158,6 +150,26 @@ export function BuildingPage() {
   }
   if (building.data === undefined || spawn === null || !ready) return <Loading />;
 
+  const panel = selectedCode !== null && (
+    <WallPanel
+      code={selectedCode}
+      onClose={() => {
+        select(null);
+      }}
+    />
+  );
+
+  if (view2d) {
+    return (
+      <div className="relative">
+        <Building2D building={building.data} webgl={webgl} />
+        {panel !== false && (
+          <div className="fixed inset-y-0 right-0 z-10 w-full max-w-sm">{panel}</div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-concrete-950">
       <h1 className="sr-only">{building.data.name}</h1>
@@ -165,14 +177,7 @@ export function BuildingPage() {
         <WorldCanvas mode="interior" building={building.data} spawn={spawn} />
       </Suspense>
       <Hud building={building.data} />
-      {selectedCode !== null && (
-        <WallPanel
-          code={selectedCode}
-          onClose={() => {
-            select(null);
-          }}
-        />
-      )}
+      {panel}
     </main>
   );
 }

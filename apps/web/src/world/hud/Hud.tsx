@@ -137,6 +137,7 @@ export function Hud({ building }: { building: BuildingResponse }) {
   const pickerOpen = useWorld((state) => state.floorPickerOpen);
   const togglePlan = useWorld((state) => state.togglePlan);
   const togglePicker = useWorld((state) => state.toggleFloorPicker);
+  const updateSettings = useWorld((state) => state.updateSettings);
   const floor = useQuery(floorQuery(current));
   const floorName = building.floors.find((f) => f.index === current)?.name ?? '';
   const navigate = useNavigate();
@@ -187,6 +188,13 @@ export function Hud({ building }: { building: BuildingResponse }) {
             }}
           />
           <HudButton label="Trouve-moi un mur" onClick={() => void findWall()} />
+          <HudButton
+            label="Vue 2D"
+            onClick={() => {
+              if (document.pointerLockElement !== null) document.exitPointerLock();
+              updateSettings({ view2d: true });
+            }}
+          />
           <HudButton
             label="Étages"
             active={pickerOpen}
