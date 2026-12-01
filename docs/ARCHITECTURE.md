@@ -280,6 +280,22 @@ brouillons).
   front enrichi des balises Open Graph (titre, auteur, description, image moyenne). Nginx y envoie
   les adresses `/mur/` en production.
 
+## Présence en direct
+
+- **Positions** : dans la vue intérieure, le navigateur envoie sa position (`presence:update`)
+  au plus 4 fois par seconde et seulement s'il a bougé (5 cm, 0,05 rad), plus un rappel toutes
+  les 10 s. Le serveur oublie une position sans nouvelle depuis 30 s, et dès la déconnexion ou
+  `presence:leave` (vue quittée).
+- **Diffusion** : toutes les 250 ms, seuls les étages modifiés sont renvoyés à leurs rooms
+  (`presence:floor`), 40 silhouettes au plus par étage (les plus récemment actives). Un étage
+  rejoint reçoit tout de suite son état. Les compteurs du bâtiment (`presence:counts`) partent
+  toutes les 5 s s'ils ont changé, et à chaque nouvelle connexion.
+- **Affichage** : silhouette néon (couleur tirée de l'identifiant), visière dans le sens du
+  regard, pseudo ou « Visiteur » dessiné sur un canevas ; le mouvement est lissé entre deux
+  positions. L'identifiant montré est propre à la connexion, jamais celui du compte.
+- **Mode discret** (bouton du HUD, mémorisé dans le navigateur) : compté, mais pas dessiné.
+- Les positions restent en mémoire dans le processus Node : une seule instance en production.
+
 ## Modération
 
 - **Signalement** (`POST /graffs/:id/report`, compte vérifié, 10 par heure) : un motif parmi
