@@ -1,10 +1,12 @@
 import {
   BUILDING_CONFIG,
   type BuildingResponse,
+  type ExteriorResponse,
   type FloorResponse,
   type FloorWall,
   type Rect,
   type WallCounts,
+  type WallDetailResponse,
   type WallDisplayStatus,
   floorCode,
   floorName,
@@ -12,9 +14,9 @@ import {
   zoneKindSchema,
 } from '@opengraffiti/shared';
 import type { Database } from '../../db/prisma.js';
-import type { Building, WallStatus } from '../../generated/prisma/client.js';
+import type { Building, Prisma, WallStatus } from '../../generated/prisma/client.js';
 import { AppError } from '../../plugins/errors.js';
-import { generatedFloor } from './building.cache.js';
+import { generatedBuilding, generatedFloor } from './building.cache.js';
 
 /** « En cours » prime : un mur publié dont l'auteur prépare une nouvelle version est en cours. */
 export function displayStatus(status: WallStatus, hasLock: boolean): WallDisplayStatus {
@@ -98,6 +100,53 @@ export async function getBuildingSummary(
   };
 }
 
+/** Relations nécessaires pour afficher un mur : verrou (auteur, date) et version publiée. */
+export const WALL_DISPLAY_INCLUDE = {
+  lock: { select: { acquiredAt: true, user: { select: { pseudo: true } } } },
+  currentVersion: { include: { author: { select: { pseudo: true } } } },
+} satisfies Prisma.WallInclude;
+
+type DisplayWall = Prisma.WallGetPayload<{ include: typeof WALL_DISPLAY_INCLUDE }>;
+
+export function toFloorWall(wall: DisplayWall, zoneCode: string, mediaBaseUrl: string): FloorWall {
+  const media = (key: string) => `${mediaBaseUrl}/${key}`;
+  const version = wall.currentVersion;
+  return {
+    id: wall.id,
+    code: wall.code,
+    zoneCode,
+    position: { x: wall.posX, y: wall.posY, z: wall.posZ },
+    yaw: wall.yaw,
+    widthM: wall.widthM,
+    heightM: wall.heightM,
+    canvasW: wall.canvasW,
+    canvasH: wall.canvasH,
+    surface: wall.surface,
+    exterior: wall.exterior,
+    status: displayStatus(wall.status, wall.lock !== null),
+    lockedBy: wall.lock === null ? null : { pseudo: wall.lock.user.pseudo },
+    lockedSince: wall.lock?.acquiredAt.toISOString() ?? null,
+    currentVersion:
+      version === null
+        ? null
+        : {
+            id: version.id,
+            title: version.title,
+            author: { pseudo: version.author.pseudo },
+            likeCount: version.likeCount,
+            publishedAt: version.createdAt.toISOString(),
+            hidden: version.hidden,
+            textures: version.hidden
+              ? null
+              : {
+                  thumb: media(version.thumbKey),
+                  medium: media(version.mediumKey),
+                  full: media(version.fullKey),
+                },
+          },
+  };
+}
+
 export async function getFloor(
   db: Database,
   ref: number | string,
@@ -111,13 +160,7 @@ export async function getFloor(
       zones: {
         orderBy: { code: 'asc' },
         include: {
-          walls: {
-            orderBy: { code: 'asc' },
-            include: {
-              lock: { select: { acquiredAt: true, user: { select: { pseudo: true } } } },
-              currentVersion: { include: { author: { select: { pseudo: true } } } },
-            },
-          },
+          walls: { orderBy: { code: 'asc' }, include: WALL_DISPLAY_INCLUDE },
         },
       },
     },
@@ -126,45 +169,8 @@ export async function getFloor(
     throw new AppError(404, 'NOT_FOUND', `L’étage ${String(index)} n’existe pas dans ce bâtiment.`);
   }
 
-  const media = (key: string) => `${mediaBaseUrl}/${key}`;
   const walls: FloorWall[] = floor.zones.flatMap((zone) =>
-    zone.walls.map((wall): FloorWall => {
-      const version = wall.currentVersion;
-      return {
-        id: wall.id,
-        code: wall.code,
-        zoneCode: zone.code,
-        position: { x: wall.posX, y: wall.posY, z: wall.posZ },
-        yaw: wall.yaw,
-        widthM: wall.widthM,
-        heightM: wall.heightM,
-        canvasW: wall.canvasW,
-        canvasH: wall.canvasH,
-        surface: wall.surface,
-        exterior: wall.exterior,
-        status: displayStatus(wall.status, wall.lock !== null),
-        lockedBy: wall.lock === null ? null : { pseudo: wall.lock.user.pseudo },
-        lockedSince: wall.lock?.acquiredAt.toISOString() ?? null,
-        currentVersion:
-          version === null
-            ? null
-            : {
-                id: version.id,
-                title: version.title,
-                author: { pseudo: version.author.pseudo },
-                likeCount: version.likeCount,
-                publishedAt: version.createdAt.toISOString(),
-                hidden: version.hidden,
-                textures: version.hidden
-                  ? null
-                  : {
-                      thumb: media(version.thumbKey),
-                      medium: media(version.mediumKey),
-                      full: media(version.fullKey),
-                    },
-              },
-      };
-    }),
+    zone.walls.map((wall) => toFloorWall(wall, zone.code, mediaBaseUrl)),
   );
 
   // Le décor se recalcule depuis la graine ; les murs, eux, viennent toujours de la base.
@@ -183,5 +189,58 @@ export async function getFloor(
     structure: decorSource?.structure ?? [],
     decor: decorSource?.decor ?? [],
     walls,
+  };
+}
+
+export async function getWallByCode(
+  db: Database,
+  code: string,
+  mediaBaseUrl: string,
+): Promise<WallDetailResponse> {
+  const wall = await db.wall.findUnique({
+    where: { code },
+    include: {
+      ...WALL_DISPLAY_INCLUDE,
+      zone: { include: { floor: { include: { building: true } } } },
+    },
+  });
+  if (wall === null) {
+    throw new AppError(404, 'NOT_FOUND', `Le mur ${code} n’existe pas.`);
+  }
+  const { floor } = wall.zone;
+  return {
+    buildingId: floor.building.id,
+    buildingSlug: floor.building.slug,
+    floorIndex: floor.index,
+    floorName: floor.name,
+    wall: toFloorWall(wall, wall.zone.code, mediaBaseUrl),
+  };
+}
+
+/**
+ * Enveloppe extérieure : tous les murs extérieurs (façades et toit) en une requête,
+ * plus les fenêtres et les volumes du toit recalculés depuis la graine.
+ */
+export async function getExterior(
+  db: Database,
+  ref: number | string,
+  mediaBaseUrl: string,
+): Promise<ExteriorResponse> {
+  const building = await findBuilding(db, ref);
+  const walls = await db.wall.findMany({
+    where: { exterior: true, zone: { floor: { buildingId: building.id } } },
+    orderBy: { code: 'asc' },
+    include: { ...WALL_DISPLAY_INCLUDE, zone: { select: { code: true } } },
+  });
+  const generated = generatedBuilding(building.seed);
+  const roof = generated.floors.at(-1);
+  return {
+    buildingId: building.id,
+    levels: generated.floors.map((floor) => ({ index: floor.index, elevation: floor.elevation })),
+    walls: walls.map((wall) => toFloorWall(wall, wall.zone.code, mediaBaseUrl)),
+    windows: generated.floors.flatMap((floor) =>
+      floor.decor.filter((decor) => decor.kind === 'window'),
+    ),
+    roofStructure: roof?.structure ?? [],
   };
 }

@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router';
+import { BuildingPage } from '../pages/BuildingPage';
 import { HomePage } from '../pages/HomePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { ForgotPasswordPage } from '../pages/account/ForgotPasswordPage';
@@ -10,6 +11,10 @@ import { Layout } from './Layout';
 
 /** Toutes les URL publiques sont en français. */
 export const routes: RouteObject[] = [
+  // Le bâtiment occupe tout l'écran, avec sa propre interface.
+  { path: '/batiment', element: <BuildingPage /> },
+  { path: '/batiment/etage/:index', element: <BuildingPage /> },
+  { path: '/mur/:code', element: <BuildingPage /> },
   {
     element: <Layout />,
     children: [

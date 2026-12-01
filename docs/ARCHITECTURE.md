@@ -114,6 +114,36 @@ autour du centre de la zone.
 Pages front (URL françaises) : `/connexion`, `/inscription`, `/verifier-email`,
 `/mot-de-passe-oublie`, `/reinitialiser-mot-de-passe`.
 
+## Scène 3D (`apps/web/src/world`)
+
+- **Chargement** : Three.js, R3F et drei sont dans un module chargé à la demande
+  (`WorldCanvas`), absent des pages de compte. Sans WebGL, la page explique pourquoi.
+- **Vue extérieure** (accueil) : `GET /buildings/:id/exterior` donne en une requête les murs de
+  façade et du toit, les fenêtres et les volumes du toit. Orbite lente (coupée avec « réduire les
+  mouvements »), contrôles bornés (pas de passage sous le sol).
+- **Vue intérieure** (`/batiment`, `/batiment/etage/:n`, `/mur/:code`) : seuls l'étage courant et
+  ses voisins (±1) sont chargés en détail ; les autres sont des boîtes sombres. Les étages
+  quittés sont démontés et leurs géométries et textures libérées (`dispose`).
+- **Rendu** :
+  - décor plein fusionné par matériau (`mergeGeometries`) ;
+  - murs peignables en meshes individuels, qui partagent un matériau par type de surface ;
+  - textures de surface générées dans un canvas, répétées tous les 2 m grâce à un second jeu
+    d'UV ;
+  - un graff publié charge sa texture en `thumb`, `medium` ou `full` selon la distance ;
+  - lumières dynamiques limitées à l'étage courant, les autres n'ont que leur émissif ;
+  - bloom, vignette et grain désactivables.
+- **Déplacement** (logique pure, testée) :
+  - touches lues par `KeyboardEvent.code` (ZQSD en AZERTY = WASD en QWERTY, sans détection) ;
+  - collisions cercle contre volumes, en glissant le long des murs, par petits pas pour ne
+    jamais traverser une cloison fine ;
+  - sol : la surface la plus haute franchissable (dalles, volées d'escalier en rampe), avec
+    gravité. Les escaliers se montent donc à pied, et la trémie se descend.
+- **Interaction** : un rayon depuis le viseur (souris verrouillée) ou le curseur teste les murs
+  et le décor plein (un mur caché derrière une cloison n'est jamais désigné). Le survol affiche
+  l'étiquette, le clic ouvre le panneau latéral et met l'URL à `/mur/:code`.
+- **Interface** : plan d'étage SVG cliquable (`M`), « Aller à l'étage » avec fondu de 300 ms,
+  joystick et regard au doigt sur écran tactile, aide de première visite.
+
 ## Conventions transverses
 
 - Toutes les routes REST sont sous `/api/v1`.
