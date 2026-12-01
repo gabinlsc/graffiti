@@ -73,9 +73,11 @@ case $action in
     [[ -n $latest ]] || fail "aucune sauvegarde sur le VPS."
     log "Téléchargement de $latest"
     ssh "${ssh_opts[@]}" "$DEPLOY_HOST" "$sudo cat /var/backups/opengraffiti/$latest" > "$ROOT/backups/$latest"
-    log "Images des graffs"
-    ssh "${ssh_opts[@]}" "$DEPLOY_HOST" "$sudo tar -C /var/backups/opengraffiti/storage-latest/ -czf - graffs" \
-      > "$ROOT/backups/${latest%.sql.gz}-graffs.tar.gz"
+    stamp=${latest#db-}
+    stamp=${stamp%.sql.gz}
+    log "Fichiers (images et brouillons)"
+    ssh "${ssh_opts[@]}" "$DEPLOY_HOST" "$sudo tar -C /var/backups/opengraffiti/storage-latest/ -czf - ." \
+      > "$ROOT/backups/storage-$stamp.tar.gz"
     echo "Sauvegarde copiée dans backups/ (ignoré par Git)."
     exit 0 ;;
   rollback)
