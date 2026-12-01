@@ -1,9 +1,12 @@
 import type { LockRevokedReason } from '@opengraffiti/shared';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useMe } from '../api/auth';
 import { useWallDetail } from '../api/building';
 import { errorMessage } from '../api/client';
+import { type SyncStatus } from '../drafts/draftSync';
+import type { Recovery } from '../drafts/recovery';
+import { useDraftSession } from '../drafts/useDraftSession';
 import { Editor } from '../editor/Editor';
 import { useWallLock } from '../editor/useWallLock';
 import { Button, FormAlert } from '../ui/forms';
@@ -50,31 +53,68 @@ function Shell({
   );
 }
 
-/** Atelier d'un mur réservé : tient le verrou tant que la page est ouverte. */
-function Workshop({ code }: { code: string }) {
+const SYNC_TEXT: Record<SyncStatus, { label: string; tone: string }> = {
+  saved: { label: 'Enregistré', tone: 'text-neon-cyan' },
+  dirty: { label: 'Modifications non enregistrées', tone: 'text-concrete-400' },
+  saving: { label: 'Enregistrement…', tone: 'text-concrete-400' },
+  offline: { label: 'Hors ligne — modifications en attente', tone: 'text-neon-yellow' },
+  error: { label: 'Erreur d’enregistrement — nouvel essai bientôt', tone: 'text-neon-magenta' },
+  stopped: { label: 'Enregistrement arrêté', tone: 'text-neon-magenta' },
+};
+
+function RecoveryBanner({
+  recovery,
+  onAccept,
+  onDismiss,
+}: {
+  recovery: Recovery;
+  onAccept: () => void;
+  onDismiss: () => void;
+}) {
+  if (recovery.kind === 'none') return null;
+  const text =
+    recovery.kind === 'append'
+      ? `${String(recovery.extra.length)} trait${recovery.extra.length > 1 ? 's' : ''} non enregistré${recovery.extra.length > 1 ? 's' : ''} retrouvé${recovery.extra.length > 1 ? 's' : ''} sur cet appareil.`
+      : 'Une version de ce mur différente de celle enregistrée a été retrouvée sur cet appareil.';
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-3 border-b border-neon-yellow/40 bg-neon-yellow/10 px-4 py-2 text-sm"
+    >
+      <span>{text}</span>
+      <Button onClick={onAccept}>
+        {recovery.kind === 'append' ? 'Récupérer' : 'Utiliser cette version'}
+      </Button>
+      <Button variant="ghost" onClick={onDismiss}>
+        Ignorer
+      </Button>
+    </div>
+  );
+}
+
+/** Atelier d'un mur réservé : tient le verrou et enregistre le brouillon tant que la page est ouverte. */
+function Workshop({ code, userId }: { code: string; userId: string }) {
   const navigate = useNavigate();
   const wall = useWallDetail(code);
-  const { phase, takeover, release } = useWallLock(code);
+  const { phase, takeover, release, revoke } = useWallLock(code);
+  const grant = phase.kind === 'held' ? phase.grant : null;
+  const session = useDraftSession(wall.data?.wall, grant, userId, () => {
+    revoke('takeover');
+  });
+  const { stop } = session;
   const dialog = useRef<HTMLDialogElement>(null);
   const [releaseError, setReleaseError] = useState<string | null>(null);
-  const dirty = useRef(false);
-  const markDirty = useCallback(() => {
-    dirty.current = true;
-  }, []);
 
-  // Tant que la peinture n'est pas enregistrée, on prévient avant de quitter la page.
+  // Verrou perdu : plus d'enregistrement possible, le travail reste sur l'appareil.
+  const lost = phase.kind === 'revoked';
   useEffect(() => {
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (dirty.current) event.preventDefault();
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => {
-      window.removeEventListener('beforeunload', onBeforeUnload);
-    };
-  }, []);
+    if (lost) void stop();
+  }, [lost, stop]);
 
   const confirmRelease = async () => {
     try {
+      // Le brouillon abandonné reste consultable 24 h : on l'enregistre une dernière fois.
+      await session.flush();
       await release();
       dialog.current?.close();
       void navigate(`/mur/${code}`);
@@ -95,8 +135,8 @@ function Workshop({ code }: { code: string }) {
       <Shell code={code}>
         <FormAlert tone="error">Ce mur est déjà ouvert dans un autre onglet ou appareil.</FormAlert>
         <p className="max-w-md text-center text-concrete-400">
-          En le reprenant ici, l’autre onglet passera en lecture seule. Ce qu’il n’a pas encore
-          enregistré pourra être perdu.
+          En le reprenant ici, l’autre onglet passera en lecture seule. Ce qu’il n’avait pas encore
+          enregistré te sera proposé ici.
         </p>
         <Button onClick={takeover}>Reprendre ici</Button>
       </Shell>
@@ -118,6 +158,10 @@ function Workshop({ code }: { code: string }) {
         <FormAlert tone="error">
           {REVOKED_TEXT[phase.kind === 'released' ? 'released' : phase.reason]}
         </FormAlert>
+        <p className="max-w-md text-center text-sm text-concrete-400">
+          Ce qui n’avait pas été enregistré est gardé sur cet appareil et te sera proposé à la
+          réouverture du mur.
+        </p>
         <Link to={`/mur/${code}`} className="text-neon-cyan hover:underline">
           Voir le mur
         </Link>
@@ -126,16 +170,17 @@ function Workshop({ code }: { code: string }) {
   }
 
   const target = wall.data?.wall;
+  const sync = SYNC_TEXT[session.status];
   return (
     <Shell
       code={code}
       bare
       actions={
         <>
-          <span
-            role="status"
-            className="rounded-lg bg-neon-cyan/10 px-3 py-1.5 text-sm text-neon-cyan"
-          >
+          <span role="status" aria-live="polite" className={`text-sm max-sm:hidden ${sync.tone}`}>
+            {sync.label}
+          </span>
+          <span className="rounded-lg bg-neon-cyan/10 px-3 py-1.5 text-sm text-neon-cyan">
             {phase.grant.resumed ? 'Mur repris' : 'Mur réservé'}
           </span>
           <Button variant="ghost" onClick={() => dialog.current?.showModal()}>
@@ -152,10 +197,21 @@ function Workshop({ code }: { code: string }) {
           </FormAlert>
         </div>
       )}
-      {target === undefined ? (
+      <RecoveryBanner
+        recovery={session.recovery}
+        onAccept={() => void session.acceptRecovery()}
+        onDismiss={session.dismissRecovery}
+      />
+      {session.loadError !== null ? (
+        <div className="m-auto max-w-md p-4">
+          <FormAlert tone="error">
+            Impossible de charger ton brouillon : {session.loadError}
+          </FormAlert>
+        </div>
+      ) : target === undefined || session.doc === null ? (
         <p className="m-auto animate-pulse text-concrete-400">Préparation de la toile…</p>
       ) : (
-        <Editor wall={target} readOnly={false} onStroke={markDirty} />
+        <Editor doc={session.doc} wall={target} readOnly={false} onChange={session.noteChange} />
       )}
 
       <dialog
@@ -213,5 +269,5 @@ export function EditorPage() {
       </Shell>
     );
   }
-  return <Workshop code={code} />;
+  return <Workshop code={code} userId={me.data.id} />;
 }

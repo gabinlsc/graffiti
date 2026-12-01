@@ -88,6 +88,44 @@ describe('EditorPage', () => {
     });
   });
 
+  it('ouvre l’éditeur sur un brouillon vierge, enregistré', async () => {
+    mockApi({
+      'GET /me': verified,
+      [`POST /walls/${CODE}/lock`]: () => grant(false),
+      [`POST /walls/${CODE}/lock/heartbeat`]: () =>
+        Response.json({ leaseExpiresAt: '2026-06-01T10:03:00.000Z' }),
+      [`GET /walls/${CODE}`]: () =>
+        Response.json({
+          buildingId: 1,
+          buildingSlug: 'vertigo',
+          floorIndex: 7,
+          floorName: '7e étage',
+          wall: {
+            id: 1,
+            code: CODE,
+            zoneCode: 'Z03',
+            position: { x: 0, y: 0, z: 0 },
+            yaw: 0,
+            widthM: 1,
+            heightM: 1,
+            canvasW: 64,
+            canvasH: 48,
+            surface: 'BRICK',
+            exterior: false,
+            status: 'in_progress',
+            lockedBy: { pseudo: 'street_nacre' },
+            lockedSince: null,
+            currentVersion: null,
+          },
+        }),
+      [`GET /walls/${CODE}/draft`]: () => Response.json({ draft: null }),
+    });
+    renderAt(`/mur/${CODE}/peindre`);
+    expect(await screen.findByRole('img', { name: 'Toile du mur' })).toBeInTheDocument();
+    expect(screen.getByText('Enregistré')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Outils' })).toBeInTheDocument();
+  });
+
   it('explique pourquoi un mur pris par quelqu’un d’autre ne peut pas être ouvert', async () => {
     mockApi({
       'GET /me': verified,

@@ -77,6 +77,9 @@ importers:
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       mariadb:
         specifier: 3.5.4
         version: 3.5.4
@@ -138,6 +141,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
       postprocessing:
         specifier: ^6.39.6
         version: 6.39.6(three@0.187.0)
