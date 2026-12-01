@@ -24,6 +24,9 @@ function AccountMenu() {
   }
   return (
     <nav aria-label="Compte" className="flex items-center gap-3 text-sm">
+      <Link to="/mes-brouillons" className="hover:text-neon-cyan">
+        Mes brouillons
+      </Link>
       <span className="text-concrete-100">{me.data.pseudo}</span>
       <button
         type="button"

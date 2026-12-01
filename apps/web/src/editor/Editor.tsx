@@ -1,8 +1,8 @@
 import type { FloorWall } from '@opengraffiti/shared';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { EditorCanvas } from './canvas/EditorCanvas';
-import { EditorDocument } from './document';
-import { download, exportPng } from './exportPng';
+import type { EditorDocument } from './document';
+import { download, exportPng } from './renderWorker';
 import { nextSize, shortcutFor } from './shortcuts';
 import { useEditor } from './store';
 import { ColorPanel } from './ui/ColorPanel';
@@ -47,21 +47,21 @@ function IconButton({
 
 /**
  * Éditeur de graff complet : outils, couleurs, calques, historique, vue, raccourcis.
- * Le document vit en mémoire ; `onStroke` permet à l'appelant de suivre les changements.
+ * Le document est fourni par l'appelant (chargé depuis le brouillon) ; `onChange` lui
+ * signale chaque modification pour la sauvegarde.
  */
 export function Editor({
+  doc,
   wall,
   readOnly,
-  onStroke,
+  onChange,
 }: {
+  doc: EditorDocument;
   wall: FloorWall;
   readOnly: boolean;
-  onStroke?: (doc: EditorDocument) => void;
+  /** Après chaque changement du document (trait, annulation, calque). */
+  onChange?: () => void;
 }) {
-  const doc = useMemo(
-    () => new EditorDocument(wall.canvasW, wall.canvasH),
-    [wall.canvasW, wall.canvasH],
-  );
   const uiHidden = useEditor((s) => s.uiHidden);
   const helpOpen = useEditor((s) => s.helpOpen);
   const set = useEditor((s) => s.set);
@@ -98,8 +98,8 @@ export function Editor({
 
   const changed = useCallback(() => {
     bump();
-    onStroke?.(doc);
-  }, [bump, onStroke, doc]);
+    onChange?.();
+  }, [bump, onChange]);
 
   const undo = useCallback(() => {
     if (doc.undo() !== null) changed();
@@ -151,7 +151,7 @@ export function Editor({
   const onExport = async () => {
     setExporting(true);
     try {
-      download(await exportPng(doc), `${wall.code}.png`);
+      download(await exportPng(doc.width, doc.height, doc.layers, doc.strokes), `${wall.code}.png`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Export impossible.');
     } finally {

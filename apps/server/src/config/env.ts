@@ -60,6 +60,8 @@ const envSchema = z
       .transform((value) => (value === undefined || value.trim() === '' ? null : Number(value)))
       .pipe(z.number().int().min(1).max(3650).nullable()),
     LOCK_REAPER_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(300).default(15),
+    /** Dossier des fichiers (traits, instantanés, images). En production : hors du code. */
+    STORAGE_DIR: z.string().min(1).default('storage'),
   })
   .refine((env) => env.MAIL_TRANSPORT !== 'smtp' || env.SMTP_URL !== undefined, {
     path: ['SMTP_URL'],

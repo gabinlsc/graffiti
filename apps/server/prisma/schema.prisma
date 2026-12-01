@@ -227,6 +227,8 @@ model Draft {
   lockVersion  Int         @map("lock_version")
   /// Clé du fichier binaire des traits dans le stockage.
   strokesKey   String      @map("strokes_key") @db.VarChar(255)
+  /// Nombre de traits du fichier : la sauvegarde par delta s'appuie dessus sans relire le fichier.
+  strokeCount  Int         @default(0) @map("stroke_count")
   layersMeta   Json        @map("layers_meta")
   snapshotKeys Json        @map("snapshot_keys")
   status       DraftStatus @default(ACTIVE)

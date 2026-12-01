@@ -287,6 +287,19 @@ export class LockService {
   }
 
   /**
+   * L'éditeur quitte la page (onglet fermé, navigation) : le verrou passe tout de suite en
+   * attente, sans attendre la fin du bail. Le mur reste réservé pendant le délai de garde et
+   * se reprend aussitôt depuis un nouvel onglet. Sans effet si le jeton n'est plus valable.
+   */
+  async pause(user: User, wallCode: string, token: string): Promise<void> {
+    const now = this.clock();
+    await this.db.$executeRaw`
+      UPDATE wall_locks l JOIN walls w ON w.id = l.wall_id
+      SET l.state = 'IDLE', l.hold_expires_at = ${addMs(now, this.config.holdMs)}, l.lease_expires_at = ${now}
+      WHERE w.code = ${wallCode} AND l.token = ${token} AND l.user_id = ${user.id} AND l.state = 'EDITING'`;
+  }
+
+  /**
    * Vérifie qu'un jeton (et éventuellement une version) donne encore le droit d'éditer.
    * Utilisé par la sauvegarde des brouillons et la publication.
    */

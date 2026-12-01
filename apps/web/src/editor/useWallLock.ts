@@ -6,7 +6,7 @@ import {
 } from '@opengraffiti/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiRequestError } from '../api/client';
-import { acquireLock, heartbeatLockRest, releaseLock, takeoverLock } from '../api/locks';
+import { acquireLock, heartbeatLockRest, pauseLock, releaseLock, takeoverLock } from '../api/locks';
 import { getSocket } from '../realtime/socket';
 import { editSessionId } from './editSession';
 
@@ -123,6 +123,21 @@ export function useWallLock(wallCode: string) {
     };
   }, [held, wallCode, heartbeat, lose]);
 
+  // En quittant la page (fermeture, navigation), le mur passe tout de suite en attente :
+  // il reste à nous 30 minutes et se reprend sans conflit depuis un nouvel onglet.
+  useEffect(() => {
+    if (!held) return;
+    const pause = () => {
+      const grant = grantRef.current;
+      if (grant !== null) pauseLock(wallCode, grant.token);
+    };
+    window.addEventListener('pagehide', pause);
+    return () => {
+      window.removeEventListener('pagehide', pause);
+      pause();
+    };
+  }, [held, wallCode]);
+
   const takeover = useCallback(() => {
     setPhase({ kind: 'acquiring' });
     takeoverLock(wallCode, session).then(hold, (error: unknown) => {
@@ -137,5 +152,13 @@ export function useWallLock(wallCode: string) {
     lose({ kind: 'released' });
   }, [wallCode, lose]);
 
-  return { phase, takeover, release };
+  /** Révocation constatée ailleurs (sauvegarde refusée) : l'onglet passe en lecture seule. */
+  const revoke = useCallback(
+    (reason: LockRevokedReason) => {
+      lose({ kind: 'revoked', reason });
+    },
+    [lose],
+  );
+
+  return { phase, takeover, release, revoke };
 }

@@ -1,8 +1,12 @@
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { buildApp } from '../app.js';
 import type { Env } from '../config/env.js';
 import type { Database } from '../db/prisma.js';
 import { MemoryMailer } from '../mail/mailer.js';
+import { LocalStorageDriver } from '../storage/storage.js';
 import { testEnv } from './test-env.js';
 
 /** Horloge contrôlée par le test. */
@@ -27,7 +31,7 @@ export interface TestApp {
   env: Env;
   /** Requête JSON avec l'en-tête Origin du site, et le cookie de session éventuel. */
   request: (
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     url: string,
     body?: unknown,
     cookie?: string,
@@ -38,7 +42,9 @@ export async function createTestApp(db: Database, overrides: Partial<Env> = {}):
   const env = { ...testEnv(), ...overrides };
   const mailer = new MemoryMailer();
   const clock = new TestClock();
-  const app = await buildApp({ env, db, mailer, clock: clock.now });
+  // Chaque application de test écrit ses fichiers dans un dossier temporaire à part.
+  const storage = new LocalStorageDriver(await mkdtemp(join(tmpdir(), 'og-test-storage-')));
+  const app = await buildApp({ env, db, mailer, clock: clock.now, storage });
   await app.ready();
   return {
     app,

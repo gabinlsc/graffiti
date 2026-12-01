@@ -177,6 +177,24 @@ describe('LockService', () => {
       expect(await errorCode(service.acquire(alice, randomUUID(), wall.code))).toBe('WALL_LOCKED');
     });
 
+    it('met le verrou en attente quand l’éditeur quitte la page, puis le rend à un nouvel onglet', async () => {
+      const { service, clock } = createLockService(db);
+      const grant = await service.acquire(alice, randomUUID(), wall.code);
+      await service.pause(alice, wall.code, grant.token);
+      const lock = await db.wallLock.findUniqueOrThrow({ where: { wallId: wall.id } });
+      expect(lock.state).toBe('IDLE');
+      expect(lock.holdExpiresAt?.getTime()).toBe(clock.now().getTime() + 30 * MINUTE);
+      expect(await errorCode(service.acquire(bob, randomUUID(), wall.code))).toBe('WALL_LOCKED');
+      await expect(service.acquire(alice, randomUUID(), wall.code)).resolves.toMatchObject({
+        resumed: true,
+      });
+      // Un jeton périmé ne met rien en attente.
+      await service.pause(alice, wall.code, grant.token);
+      expect((await db.wallLock.findUniqueOrThrow({ where: { wallId: wall.id } })).state).toBe(
+        'EDITING',
+      );
+    });
+
     it('avertit l’onglet quand le bail approche de sa fin sans heartbeat', async () => {
       const { service, clock, notifier } = createLockService(db);
       const session = randomUUID();

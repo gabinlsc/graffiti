@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import { BuildingPage } from '../pages/BuildingPage';
 import { EditorPage } from '../pages/EditorPage';
 import { HomePage } from '../pages/HomePage';
+import { MyDraftsPage } from '../pages/MyDraftsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { ForgotPasswordPage } from '../pages/account/ForgotPasswordPage';
 import { LoginPage } from '../pages/account/LoginPage';
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [
       { path: '/verifier-email', element: <VerifyEmailPage /> },
       { path: '/mot-de-passe-oublie', element: <ForgotPasswordPage /> },
       { path: '/reinitialiser-mot-de-passe', element: <ResetPasswordPage /> },
+      { path: '/mes-brouillons', element: <MyDraftsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -22,6 +22,7 @@ export const ERROR_CODES = [
   'LOCK_LIMIT',
   'LOCK_HELD_ELSEWHERE',
   'LOCK_INVALID',
+  'DRAFT_CONFLICT',
   'PAYLOAD_TOO_LARGE',
   'INTERNAL_ERROR',
 ] as const;
