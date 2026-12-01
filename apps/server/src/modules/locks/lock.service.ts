@@ -497,7 +497,7 @@ export class LockService {
   }
 
   /** Diffuse le statut d'affichage à jour des murs concernés. */
-  private async broadcast(wallIds: readonly number[]): Promise<void> {
+  async broadcast(wallIds: readonly number[]): Promise<void> {
     if (wallIds.length === 0) return;
     try {
       const walls = await this.db.wall.findMany({
