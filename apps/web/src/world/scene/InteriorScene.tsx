@@ -3,11 +3,13 @@ import { useQueries } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 import { type Group, MeshStandardMaterial } from 'three';
 import { floorQuery } from '../../api/building';
+import { usePresenceReporter } from '../../realtime/presence';
 import { useFloorRealtime } from '../../realtime/useFloorRealtime';
 import { type Collider, collidersFromStructure } from '../physics/collision';
 import type { WalkSurface } from '../physics/ground';
 import { detailedFloors } from '../physics/lod';
 import { type PlayerPose, useWorld } from '../store';
+import { Avatars } from './Avatars';
 import { Effects } from './Effects';
 import { NightEnvironment } from './Environment';
 import { FloorView } from './FloorView';
@@ -58,6 +60,7 @@ export function InteriorScene({ building, spawn }: InteriorSceneProps) {
   const indexes = useMemo(() => building.floors.map((f) => f.index), [building.floors]);
   const detailed = detailedFloors(current, indexes);
   useFloorRealtime(detailed);
+  usePresenceReporter(!settings.discreet);
   // `combine` renvoie le même tableau tant qu'aucun étage ne change : les collisions
   // et surfaces ne sont recalculées qu'au chargement ou au déchargement d'un étage.
   const floors = useQueries({
@@ -97,6 +100,7 @@ export function InteriorScene({ building, spawn }: InteriorSceneProps) {
             <boxGeometry args={[width, building.floorHeight - 0.02, depth]} />
           </mesh>
         ))}
+      <Avatars floors={detailed} />
       <PlayerControls spawn={spawn} colliders={colliders} surfaces={surfaces} floors={indexes} />
       <WallPicker targets={targets} />
       {settings.effects && <Effects grain={!settings.reducedMotion} />}

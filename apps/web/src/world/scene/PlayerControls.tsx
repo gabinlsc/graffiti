@@ -7,6 +7,7 @@ import { type WalkSurface, groundHeight } from '../physics/ground';
 import { MOVEMENT_CODES, intentFromKeys, moveVector } from '../physics/input';
 import { floorAt } from '../physics/lod';
 import { consumeLook, touchInput } from '../physics/touch';
+import { livePose } from '../livePose';
 import { type PlayerPose, useWorld } from '../store';
 
 const MAX_PITCH = Math.PI / 2 - 0.05;
@@ -80,6 +81,14 @@ export function PlayerControls({ spawn, colliders, surfaces, floors }: PlayerCon
     };
   }, [gl, setPointerLocked]);
 
+  // La présence ne lit la position que tant que le joueur existe.
+  useEffect(() => {
+    livePose.active = true;
+    return () => {
+      livePose.active = false;
+    };
+  }, []);
+
   const floorTimer = useRef(0);
 
   useFrame((_, rawDelta) => {
@@ -132,6 +141,11 @@ export function PlayerControls({ spawn, colliders, surfaces, floors }: PlayerCon
 
     camera.position.set(p.x, p.y + PLAYER.eyeHeight, p.z);
     camera.rotation.set(pitch.current, p.yaw, 0, 'YXZ');
+    livePose.x = p.x;
+    livePose.y = p.y;
+    livePose.z = p.z;
+    livePose.yaw = p.yaw;
+    livePose.floor = useWorld.getState().floor;
 
     floorTimer.current += dt;
     if (floorTimer.current > 0.25) {

@@ -1,4 +1,10 @@
 import type { WallDisplayStatus } from './building.js';
+import type {
+  PresenceCountsEvent,
+  PresenceFloorEvent,
+  PresenceUpdate,
+  PresenceWelcomeEvent,
+} from './presence.js';
 
 /**
  * Contrat des événements temps réel (Socket.IO), partagé client et serveur.
@@ -57,6 +63,9 @@ export interface ServerToClientEvents {
   'wall:moderated': (event: WallModeratedEvent) => void;
   'lock:revoked': (event: LockRevokedEvent) => void;
   'lock:expiring': (event: LockExpiringEvent) => void;
+  'presence:welcome': (event: PresenceWelcomeEvent) => void;
+  'presence:floor': (event: PresenceFloorEvent) => void;
+  'presence:counts': (event: PresenceCountsEvent) => void;
 }
 
 export interface ClientToServerEvents {
@@ -66,6 +75,9 @@ export interface ClientToServerEvents {
     payload: { wallCode: string; token: string; editSessionId: string },
     ack: Ack<{ leaseExpiresAt: string }>,
   ) => void;
+  'presence:update': (payload: PresenceUpdate) => void;
+  /** Le visiteur quitte la vue 3D (éditeur, autre page). */
+  'presence:leave': () => void;
 }
 
 /** Limites par événement et par connexion (fenêtre glissante). */
@@ -73,4 +85,6 @@ export const SOCKET_RATE_LIMITS = {
   'floor:join': { max: 20, windowMs: 10_000 },
   'floor:leave': { max: 20, windowMs: 10_000 },
   'lock:heartbeat': { max: 1, windowMs: 10_000 },
+  /** Quatre positions par seconde attendues : marge pour les à-coups du réseau. */
+  'presence:update': { max: 12, windowMs: 2_000 },
 } as const;

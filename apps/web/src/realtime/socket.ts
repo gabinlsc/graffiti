@@ -1,5 +1,6 @@
 import type { ClientToServerEvents, ServerToClientEvents } from '@opengraffiti/shared';
 import { type Socket, io } from 'socket.io-client';
+import { bindPresence } from './presence';
 
 export type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -10,11 +11,14 @@ let socket: AppSocket | null = null;
  * Même origine que le site : le cookie de session est envoyé automatiquement.
  */
 export function getSocket(): AppSocket {
-  socket ??= io({
-    path: '/socket.io',
-    withCredentials: true,
-    transports: ['websocket', 'polling'],
-  });
+  if (socket === null) {
+    socket = io({
+      path: '/socket.io',
+      withCredentials: true,
+      transports: ['websocket', 'polling'],
+    });
+    bindPresence(socket);
+  }
   return socket;
 }
 
