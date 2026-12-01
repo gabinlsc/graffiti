@@ -15,6 +15,17 @@ export interface WallStatusEvent {
   since: string | null;
 }
 
+/** Un graff vient d'être publié : tous les visiteurs du bâtiment le voient apparaître. */
+export interface WallPublishedEvent {
+  wallId: number;
+  wallCode: string;
+  floorIndex: number;
+  versionId: string;
+  author: { pseudo: string };
+  title: string | null;
+  thumbUrl: string;
+}
+
 export type LockRevokedReason = 'takeover' | 'expired' | 'admin' | 'released' | 'banned';
 
 export interface LockRevokedEvent {
@@ -33,6 +44,7 @@ export type Ack<T> = (
 
 export interface ServerToClientEvents {
   'wall:status': (event: WallStatusEvent) => void;
+  'wall:published': (event: WallPublishedEvent) => void;
   'lock:revoked': (event: LockRevokedEvent) => void;
   'lock:expiring': (event: LockExpiringEvent) => void;
 }
