@@ -280,6 +280,27 @@ brouillons).
   front enrichi des balises Open Graph (titre, auteur, description, image moyenne). Nginx y envoie
   les adresses `/mur/` en production.
 
+## Modération
+
+- **Signalement** (`POST /graffs/:id/report`, compte vérifié, 10 par heure) : un motif parmi
+  haine, contenu sexuel, données personnelles, spam ou autre, et un commentaire facultatif. Un
+  seul signalement par personne et par graff ; on ne signale pas son propre graff.
+- **Masquage automatique** : au troisième signalement ouvert de personnes distinctes, le graff
+  est masqué dans la même transaction (ligne du graff verrouillée, comme pour les j'aime) et
+  l'action est journalisée sans auteur. Les étages reçoivent `wall:moderated` et retirent la
+  texture ; le détail, le time-lapse et l'aperçu de partage ne le montrent plus qu'à l'équipe.
+- **File de modération** (`/moderation`, rôle modérateur) : graffs ayant des signalements
+  ouverts, masqués d'abord, puis par nombre de signalements. Masquer clôt les signalements
+  (`ACTIONED`) ; rétablir les rejette (`DISMISSED`) : seuls de nouveaux signalements peuvent
+  alors le masquer à nouveau. Chaque décision exige un motif, inscrit au journal.
+- **Suspensions** : un modérateur suspend un graffeur, un administrateur aussi un modérateur ;
+  jamais soi-même ni un rôle égal. Durée de 1 jour à 10 ans, ou définitive. Les sessions du
+  compte sont supprimées, puis tous ses verrous libérés (`releaseAllForUser`, l'onglet d'édition
+  reçoit `lock:revoked` avec la raison `banned`).
+- **Rôles et journal** (administrateurs) : changement de rôle motivé, journal d'audit paginé
+  et filtrable (graffs, comptes, verrous). Le journal n'a pas de clé étrangère : il survit à la
+  suppression des comptes et des graffs.
+
 ## Conventions transverses
 
 - Toutes les routes REST sont sous `/api/v1`.

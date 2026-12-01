@@ -45,7 +45,8 @@ Donner un rôle à un compte (par exemple le premier administrateur) :
 pnpm --filter server exec tsx --env-file=../../.env src/cli/set-role.ts <pseudo> ADMIN
 ```
 
-En production : `node dist/set-role.js <pseudo> ADMIN` depuis `apps/server`.
+En production : `node dist/set-role.js <pseudo> ADMIN` depuis `apps/server`. Ensuite, les
+administrateurs attribuent les rôles depuis la page `/moderation`.
 
 ## Organisation
 
