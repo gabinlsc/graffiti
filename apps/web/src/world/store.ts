@@ -15,6 +15,8 @@ export interface Settings {
   effects: boolean;
   /** Pas d'orbite automatique ni de grain. */
   reducedMotion: boolean;
+  /** Mode discret : compté parmi les visiteurs, mais invisible pour les autres. */
+  discreet: boolean;
 }
 
 const SETTINGS_KEY = 'og.settings';
@@ -29,7 +31,11 @@ function prefersReducedMotion(): boolean {
 
 /** Réglages lus depuis le navigateur ; le stockage peut être indisponible (navigation privée…). */
 function loadSettings(): Settings {
-  const defaults: Settings = { effects: true, reducedMotion: prefersReducedMotion() };
+  const defaults: Settings = {
+    effects: true,
+    reducedMotion: prefersReducedMotion(),
+    discreet: false,
+  };
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (raw === null) return defaults;
@@ -38,6 +44,7 @@ function loadSettings(): Settings {
       effects: typeof parsed.effects === 'boolean' ? parsed.effects : defaults.effects,
       reducedMotion:
         typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : defaults.reducedMotion,
+      discreet: typeof parsed.discreet === 'boolean' ? parsed.discreet : defaults.discreet,
     };
   } catch {
     return defaults;

@@ -2,6 +2,7 @@ import type { BuildingResponse } from '@opengraffiti/shared';
 import { useQuery } from '@tanstack/react-query';
 import type { WallPublishedEvent } from '@opengraffiti/shared';
 import { useEffect, useState } from 'react';
+import { usePresence } from '../../realtime/presence';
 import { getSocket } from '../../realtime/socket';
 import { Link, useNavigate } from 'react-router';
 import { randomFreeWall } from '../../api/social';
@@ -80,6 +81,33 @@ function PublishedToast() {
         {last.title !== null && ` : « ${last.title} »`}
       </span>
     </Link>
+  );
+}
+
+/** Combien de visiteurs à l'étage et dans le bâtiment ; bascule du mode discret. */
+function PresenceBadge({ floor }: { floor: number }) {
+  const counts = usePresence((state) => state.counts);
+  const discreet = useWorld((state) => state.settings.discreet);
+  const updateSettings = useWorld((state) => state.updateSettings);
+  const here = counts.floors[String(floor)] ?? 0;
+  const plural = (n: number) => (n > 1 ? 's' : '');
+  return (
+    <div className="pointer-events-auto absolute left-4 top-16 flex items-center gap-2 text-sm">
+      <span className="rounded-lg bg-concrete-950/80 px-3 py-1.5" aria-live="polite">
+        👥 {here} personne{plural(here)} à cet étage · {counts.total} dans le bâtiment
+      </span>
+      <button
+        type="button"
+        aria-pressed={discreet}
+        onClick={() => {
+          updateSettings({ discreet: !discreet });
+        }}
+        title="En mode discret, tu restes compté mais les autres ne te voient pas."
+        className="rounded-lg border border-concrete-700 bg-concrete-950/80 px-3 py-1.5 hover:border-neon-cyan focus-visible:outline-2 focus-visible:outline-neon-cyan aria-pressed:border-neon-cyan aria-pressed:text-neon-cyan"
+      >
+        {discreet ? 'Discret' : 'Visible'}
+      </button>
+    </div>
   );
 }
 
@@ -175,6 +203,7 @@ export function Hud({ building }: { building: BuildingResponse }) {
           className="absolute left-1/2 top-1/2 size-1.5 -translate-1/2 rounded-full bg-concrete-100/80"
         />
       )}
+      <PresenceBadge floor={current} />
       <HoverLabel />
       <FirstVisitHint />
       <PublishedToast />

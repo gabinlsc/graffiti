@@ -1,4 +1,5 @@
 import type { BuildingResponse } from '@opengraffiti/shared';
+import { usePresence } from '../../realtime/presence';
 import { useWorld } from '../store';
 import { corridorSpawn } from './spawn';
 
@@ -7,6 +8,7 @@ export function FloorPicker({ building }: { building: BuildingResponse }) {
   const current = useWorld((state) => state.floor);
   const requestTeleport = useWorld((state) => state.requestTeleport);
   const toggle = useWorld((state) => state.toggleFloorPicker);
+  const people = usePresence((state) => state.counts.floors);
 
   return (
     <section
@@ -28,6 +30,9 @@ export function FloorPicker({ building }: { building: BuildingResponse }) {
             >
               <span>{floor.name}</span>
               <span className="text-xs text-concrete-400">
+                {(people[String(floor.index)] ?? 0) > 0 && (
+                  <span className="mr-2 text-neon-cyan">👥 {people[String(floor.index)]}</span>
+                )}
                 {floor.walls.free} libre{floor.walls.free > 1 ? 's' : ''}
               </span>
             </button>
