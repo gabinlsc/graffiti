@@ -9,7 +9,8 @@ coverage/
 .env.*
 !.env.example
 
-storage/
+/storage/
+apps/server/storage/
 playwright-report/
 test-results/
 
