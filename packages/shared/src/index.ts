@@ -6,3 +6,5 @@ export * from './errors.js';
 export * from './health.js';
 export * from './locks.js';
 export * from './socket-events.js';
+export * from './stroke-codec.js';
+export * from './strokes.js';
