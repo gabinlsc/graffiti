@@ -166,6 +166,9 @@ model Wall {
   /// Statut d'affichage. Un mur publié dont l'auteur prépare une nouvelle version reste
   /// PUBLISHED : la présence d'un WallLock suffit à savoir qu'il est en cours d'édition.
   status           WallStatus     @default(FREE)
+  /// Compteur monotone des attributions de verrou : sert de jeton de clôture (version),
+  /// toujours croissant pour un mur, même après libération puis nouvelle réservation.
+  lockCounter      Int            @default(0) @map("lock_counter")
   currentVersionId String?        @unique @map("current_version_id")
   currentVersion   GraffVersion?  @relation("current", fields: [currentVersionId], references: [id], onDelete: SetNull)
   versions         GraffVersion[] @relation("history")

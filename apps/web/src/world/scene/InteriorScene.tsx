@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { useMemo, useRef } from 'react';
 import { type Group, MeshStandardMaterial } from 'three';
 import { floorQuery } from '../../api/building';
+import { useFloorRealtime } from '../../realtime/useFloorRealtime';
 import { type Collider, collidersFromStructure } from '../physics/collision';
 import type { WalkSurface } from '../physics/ground';
 import { detailedFloors } from '../physics/lod';
@@ -56,6 +57,7 @@ export function InteriorScene({ building, spawn }: InteriorSceneProps) {
 
   const indexes = useMemo(() => building.floors.map((f) => f.index), [building.floors]);
   const detailed = detailedFloors(current, indexes);
+  useFloorRealtime(detailed);
   // `combine` renvoie le même tableau tant qu'aucun étage ne change : les collisions
   // et surfaces ne sont recalculées qu'au chargement ou au déchargement d'un étage.
   const floors = useQueries({

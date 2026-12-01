@@ -73,3 +73,9 @@ export function tokenFromLink(link: string | null): string {
   if (token === null) throw new Error('Aucun jeton dans le lien.');
   return token;
 }
+
+/** Ouvre une session pour un utilisateur existant et renvoie l'en-tête `Cookie`. */
+export async function cookieFor(t: TestApp, userId: string): Promise<string> {
+  const { token } = await t.app.services.sessions.create(userId, 'tests');
+  return `${t.env.SESSION_COOKIE_NAME}=${token}`;
+}

@@ -29,6 +29,19 @@ describe('loadEnv', () => {
     ).toBe('smtp://mail.local:587');
   });
 
+  it('désactive la reprise des murs publiés par défaut', () => {
+    expect(loadEnv(base).ALLOW_OVERPAINT_AFTER_DAYS).toBeNull();
+    expect(
+      loadEnv({ ...base, ALLOW_OVERPAINT_AFTER_DAYS: '' }).ALLOW_OVERPAINT_AFTER_DAYS,
+    ).toBeNull();
+    expect(loadEnv({ ...base, ALLOW_OVERPAINT_AFTER_DAYS: '90' }).ALLOW_OVERPAINT_AFTER_DAYS).toBe(
+      90,
+    );
+    expect(() => loadEnv({ ...base, ALLOW_OVERPAINT_AFTER_DAYS: 'jamais' })).toThrow(
+      /ALLOW_OVERPAINT/,
+    );
+  });
+
   it('lit les booléens textuels', () => {
     expect(loadEnv({ ...base, RATE_LIMIT_ENABLED: 'false' }).RATE_LIMIT_ENABLED).toBe(false);
     expect(loadEnv(base).RATE_LIMIT_ENABLED).toBe(true);

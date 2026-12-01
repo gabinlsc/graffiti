@@ -9,6 +9,10 @@ import { authRoutes } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
 import { SessionService } from './modules/auth/sessions.js';
 import { buildingRoutes } from './modules/building/building.routes.js';
+import { lockRoutes } from './modules/locks/lock.routes.js';
+import { LockService, lockConfigFromEnv } from './modules/locks/lock.service.js';
+import { startLockReaper } from './jobs/lockReaper.js';
+import { RealtimeGateway } from './realtime/gateway.js';
 import { healthRoutes } from './modules/health/health.routes.js';
 import { registerAuth } from './plugins/auth.js';
 import { registerErrorHandling } from './plugins/errors.js';
@@ -29,6 +33,21 @@ export interface AppDeps {
   mailer?: Mailer;
   /** Par défaut : l'horloge système. Les tests injectent une horloge contrôlée. */
   clock?: Clock;
+  /** Tâches planifiées (ménage des verrous). Désactivées par défaut : les tests les pilotent. */
+  startJobs?: boolean;
+}
+
+/** Services exposés sur l'instance, pour les tâches planifiées et les tests. */
+export interface AppServices {
+  locks: LockService;
+  realtime: RealtimeGateway;
+  sessions: SessionService;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    services: AppServices;
+  }
 }
 
 /**
@@ -40,6 +59,7 @@ export async function buildApp({
   db,
   mailer,
   clock = systemClock,
+  startJobs = false,
 }: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
@@ -67,11 +87,25 @@ export async function buildApp({
     log: app.log,
   });
 
+  const realtime = new RealtimeGateway(app, { env, db, sessions, clock });
+  const locks = new LockService(db, clock, lockConfigFromEnv(env), realtime, app.log);
+  realtime.attachLocks(locks);
+  app.decorate('services', { locks, realtime, sessions });
+
+  if (startJobs) {
+    const stopReaper = startLockReaper(locks, env.LOCK_REAPER_INTERVAL_SECONDS * 1000, app.log);
+    app.addHook('onClose', (_instance, done) => {
+      stopReaper();
+      done();
+    });
+  }
+
   await app.register(
     (api, _options, done) => {
       healthRoutes(api, { version: pkg.version, pingDatabase: () => pingDatabase(db) });
       buildingRoutes(api, { db, mediaBaseUrl: env.MEDIA_BASE_URL });
       authRoutes(api, { auth, sessions, env, clock });
+      lockRoutes(api, { locks, clock });
       done();
     },
     { prefix: API_PREFIX },

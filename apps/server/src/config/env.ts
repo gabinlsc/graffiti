@@ -1,3 +1,4 @@
+import { LOCK_DEFAULTS } from '@opengraffiti/shared';
 import { z } from 'zod';
 
 const envSchema = z
@@ -32,6 +33,33 @@ const envSchema = z
     /** smtp://utilisateur:motdepasse@hôte:587 ou smtps://… — requis si MAIL_TRANSPORT=smtp. */
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
     MAIL_FROM: z.string().min(3).default('OpenGraffiti <no-reply@localhost>'),
+    /** Verrou de mur (docs/LOCKING.md). */
+    LOCK_LEASE_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(10)
+      .max(3600)
+      .default(LOCK_DEFAULTS.leaseSeconds),
+    DRAFT_HOLD_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1440)
+      .default(LOCK_DEFAULTS.draftHoldMinutes),
+    DRAFT_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(LOCK_DEFAULTS.draftTtlHours),
+    MAX_ACTIVE_LOCKS_PER_USER: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(LOCK_DEFAULTS.maxActiveLocksPerUser),
+    /** Vide ou absent : un mur publié n'appartient qu'à son auteur. Sinon, repris après N jours. */
+    ALLOW_OVERPAINT_AFTER_DAYS: z
+      .string()
+      .optional()
+      .transform((value) => (value === undefined || value.trim() === '' ? null : Number(value)))
+      .pipe(z.number().int().min(1).max(3650).nullable()),
+    LOCK_REAPER_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(300).default(15),
   })
   .refine((env) => env.MAIL_TRANSPORT !== 'smtp' || env.SMTP_URL !== undefined, {
     path: ['SMTP_URL'],
