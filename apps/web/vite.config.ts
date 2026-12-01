@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: apiTarget, changeOrigin: false },
       '/socket.io': { target: apiTarget, ws: true },
+      '/media': { target: apiTarget },
     },
   },
   build: {

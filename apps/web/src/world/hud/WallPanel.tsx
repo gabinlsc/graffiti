@@ -2,7 +2,7 @@ import type { FloorWall, MeUser } from '@opengraffiti/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useMe } from '../../api/auth';
-import { useWallDetail } from '../../api/building';
+import { useWallDetail, useWallVersions } from '../../api/building';
 import { errorMessage } from '../../api/client';
 import { formatSince } from '../format';
 
@@ -11,6 +11,49 @@ const STATUS_TEXT = {
   in_progress: 'En cours de peinture',
   published: 'Graff publié',
 } as const;
+
+/** « Voir les couches précédentes » : les versions publiées du mur, comme des strates. */
+function VersionHistory({ code }: { code: string }) {
+  const [open, setOpen] = useState(false);
+  const versions = useWallVersions(code, open);
+  return (
+    <details
+      className="rounded-xl border border-concrete-700 p-3 text-sm"
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open);
+      }}
+    >
+      <summary className="cursor-pointer text-concrete-400 hover:text-neon-cyan">
+        Voir les couches précédentes
+      </summary>
+      {versions.isPending && open && <p className="mt-2 text-concrete-400">Chargement…</p>}
+      <ol className="mt-2 flex flex-col gap-2">
+        {versions.data?.versions.map((v) => (
+          <li key={v.id} className="flex items-center gap-3">
+            {v.textures === null ? (
+              <span className="size-12 shrink-0 rounded bg-concrete-700" aria-hidden="true" />
+            ) : (
+              <img
+                src={v.textures.thumb}
+                alt=""
+                className="size-12 shrink-0 rounded object-cover"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="truncate">
+                {v.hidden ? 'Version masquée' : (v.title ?? 'Sans titre')}{' '}
+                {v.current && <span className="text-neon-cyan">· actuelle</span>}
+              </p>
+              <p className="text-xs text-concrete-400">
+                {v.author.pseudo} · {new Date(v.publishedAt).toLocaleDateString('fr-FR')}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
 
 const ACTION_CLASS =
   'rounded-lg bg-neon-magenta px-4 py-2.5 text-center font-semibold text-concrete-950 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-cyan';
@@ -159,6 +202,7 @@ export function WallPanel({ code, onClose }: { code: string; onClose: () => void
           </dl>
 
           <PaintAction wall={wall} me={me.data ?? null} />
+          {version !== null && <VersionHistory code={code} />}
 
           <button
             type="button"

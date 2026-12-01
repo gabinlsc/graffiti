@@ -3,6 +3,7 @@ import {
   buildingResponseSchema,
   exteriorResponseSchema,
   floorResponseSchema,
+  versionsResponseSchema,
   wallDetailResponseSchema,
 } from '@opengraffiti/shared';
 import { useQuery } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ export const buildingKeys = {
   exterior: ['building', BUILDING_SLUG, 'exterior'] as const,
   floor: (index: number) => ['building', BUILDING_SLUG, 'floor', index] as const,
   wall: (code: string) => ['wall', code] as const,
+  versions: (code: string) => ['wall', code, 'versions'] as const,
 };
 
 export function useBuilding() {
@@ -48,5 +50,14 @@ export function useWallDetail(code: string | null) {
     queryKey: buildingKeys.wall(code ?? ''),
     queryFn: () => apiGet(`/walls/${code ?? ''}`, wallDetailResponseSchema),
     enabled: code !== null,
+  });
+}
+
+/** Strates d'un mur : toutes ses versions publiées. */
+export function useWallVersions(code: string, enabled: boolean) {
+  return useQuery({
+    queryKey: buildingKeys.versions(code),
+    queryFn: () => apiGet(`/walls/${code}/versions`, versionsResponseSchema),
+    enabled,
   });
 }

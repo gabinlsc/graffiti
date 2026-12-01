@@ -1,4 +1,10 @@
-import { type LockGrant, heartbeatResponseSchema, lockGrantSchema } from '@opengraffiti/shared';
+import {
+  type GraffVersionDto,
+  type LockGrant,
+  heartbeatResponseSchema,
+  lockGrantSchema,
+  publishResponseSchema,
+} from '@opengraffiti/shared';
 import { apiPost, apiSend } from './client';
 
 export function acquireLock(wallCode: string, editSessionId: string): Promise<LockGrant> {
@@ -26,4 +32,11 @@ export function pauseLock(wallCode: string, token: string): void {
     body: JSON.stringify({ token }),
     keepalive: true,
   }).catch(() => undefined);
+}
+
+export async function publishWall(
+  wallCode: string,
+  body: { token: string; version: number; title: string; description: string; tags: string[] },
+): Promise<GraffVersionDto> {
+  return (await apiPost(`/walls/${wallCode}/publish`, body, publishResponseSchema)).version;
 }
