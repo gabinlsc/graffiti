@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { surfaceDataUrl } from '../../world/scene/surfaces';
+import { surfaceDataUrl } from '../../world/surfacePainters';
 import { type EditorDocument, strokeRegion } from '../document';
 import { useEditor } from '../store';
 import { type StrokeDraft, buildStroke, draftPoints, engineTool, newSeed } from './strokeFactory';

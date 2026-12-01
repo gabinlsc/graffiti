@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Disallow: /moderation
+Disallow: /mes-brouillons
+Disallow: /mur/*/peindre

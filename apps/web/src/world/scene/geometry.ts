@@ -1,7 +1,7 @@
 import type { Box, Decor, Rect } from '@opengraffiti/shared';
 import { BoxGeometry, type BufferGeometry, Float32BufferAttribute, PlaneGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { TEXTURE_METERS } from './surfaces';
+import { TEXTURE_METERS } from '../surfacePainters';
 
 /** Fusionne des volumes en une seule géométrie : un seul appel de rendu pour tout un matériau. */
 export function mergeBoxes(boxes: readonly Box[]): BufferGeometry | null {

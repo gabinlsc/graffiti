@@ -117,7 +117,14 @@ Pages front (URL françaises) : `/connexion`, `/inscription`, `/verifier-email`,
 ## Scène 3D (`apps/web/src/world`)
 
 - **Chargement** : Three.js, R3F et drei sont dans un module chargé à la demande
-  (`WorldCanvas`), absent des pages de compte. Sans WebGL, la page explique pourquoi.
+  (`WorldCanvas`) ; aucun module hors de `world/scene` ne les importe (le fond de l'éditeur
+  passe par `world/surfacePainters`, sans Three.js). L'éditeur et la modération sont eux aussi
+  chargés à la demande.
+- **Vue en plan** (`world/flat`) : sans WebGL, ou sur demande (bouton « Vue 2D », mémorisé dans
+  le navigateur), le bâtiment s'affiche étage par étage : sélecteur d'étage, plan SVG dont
+  chaque mur est un bouton, liste filtrable des murs (libres, en cours, publiés) avec leur
+  vignette. Mêmes URL et même panneau latéral que la 3D, mises à jour en direct comprises : on
+  peut tout faire sans 3D, peindre compris.
 - **Vue extérieure** (accueil) : `GET /buildings/:id/exterior` donne en une requête les murs de
   façade et du toit, les fenêtres et les volumes du toit. Orbite lente (coupée avec « réduire les
   mouvements »), contrôles bornés (pas de passage sous le sol).
@@ -316,6 +323,22 @@ brouillons).
 - **Rôles et journal** (administrateurs) : changement de rôle motivé, journal d'audit paginé
   et filtrable (graffs, comptes, verrous). Le journal n'a pas de clé étrangère : il survit à la
   suppression des comptes et des graffs.
+
+## Accessibilité et performance
+
+Mesures Lighthouse 12 sur le build de production (profil mobile simulé, décembre 2026) :
+
+| Page      | Performance | Accessibilité | Bonnes pratiques | Référencement |
+| --------- | ----------- | ------------- | ---------------- | ------------- |
+| Accueil   | 55          | 100           | 100              | 100           |
+| Connexion | 87          | 100           | 100              | 100           |
+| Explorer  | 86          | 100           | 100              | 92            |
+
+Le score de performance de l'accueil est mesuré sans carte graphique (rendu WebGL logiciel) :
+chaque image de la vue 3D y compte comme une longue tâche. Le contenu, lui, s'affiche en
+2,8 s (FCP) et 3,0 s (LCP), avant que la 3D ne démarre au repos du navigateur. Pour mesurer :
+`pnpm build`, API lancée, `vite preview --port 5173` dans `apps/web`, puis
+`npx lighthouse http://localhost:5173/`.
 
 ## Conventions transverses
 

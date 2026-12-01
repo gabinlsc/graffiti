@@ -17,6 +17,8 @@ export interface Settings {
   reducedMotion: boolean;
   /** Mode discret : compté parmi les visiteurs, mais invisible pour les autres. */
   discreet: boolean;
+  /** Vue en plan, sans 3D (préférence d'accessibilité ou de confort). */
+  view2d: boolean;
 }
 
 const SETTINGS_KEY = 'og.settings';
@@ -35,6 +37,7 @@ function loadSettings(): Settings {
     effects: true,
     reducedMotion: prefersReducedMotion(),
     discreet: false,
+    view2d: false,
   };
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
@@ -45,6 +48,7 @@ function loadSettings(): Settings {
       reducedMotion:
         typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : defaults.reducedMotion,
       discreet: typeof parsed.discreet === 'boolean' ? parsed.discreet : defaults.discreet,
+      view2d: typeof parsed.view2d === 'boolean' ? parsed.view2d : defaults.view2d,
     };
   } catch {
     return defaults;
