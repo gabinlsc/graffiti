@@ -2,6 +2,7 @@ export {
   BLEND_MODES,
   type BlendMode,
   type LayerInput,
+  type Region,
   applyCoverage,
   compositeLayers,
 } from './composite.js';

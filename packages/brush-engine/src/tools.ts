@@ -63,7 +63,7 @@ export function renderSpray(raster: Raster, stroke: Stroke, stencil: StencilMask
     sigma * 4 + spread.dot,
     dripsAllowed ? stroke.size * DRIP_MAX_SIZES : 0,
   );
-  const base = Math.min(400, Math.max(6, stroke.size * 1.5));
+  const base = Math.min(800, Math.max(10, stroke.size * 3));
 
   walkPath(stroke.points, Math.max(1, stroke.size * 0.25), (dab) => {
     const pressure = 0.3 + 0.7 * dab.p;

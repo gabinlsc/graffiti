@@ -5,7 +5,7 @@
 export interface Raster {
   readonly width: number;
   readonly height: number;
-  readonly data: Uint8ClampedArray;
+  readonly data: Uint8ClampedArray<ArrayBuffer>;
 }
 
 export function createRaster(width: number, height: number): Raster {
