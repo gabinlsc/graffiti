@@ -1,4 +1,9 @@
-import type { FloorResponse, WallPublishedEvent, WallStatusEvent } from '@opengraffiti/shared';
+import type {
+  FloorResponse,
+  WallModeratedEvent,
+  WallPublishedEvent,
+  WallStatusEvent,
+} from '@opengraffiti/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { buildingKeys } from '../api/building';
@@ -51,18 +56,21 @@ export function useFloorRealtime(floorIndexes: readonly number[]): void {
         void client.invalidateQueries({ queryKey: buildingKeys.floor(index) });
       }
     };
-    // Nouveau graff : l'étage et l'enveloppe extérieure sont relus pour afficher sa texture.
-    const onPublished = (event: WallPublishedEvent) => {
+    // Nouveau graff, ou graff masqué/rétabli : l'étage et l'enveloppe extérieure sont relus
+    // pour afficher la bonne texture.
+    const onTextureChange = (event: WallPublishedEvent | WallModeratedEvent) => {
       void client.invalidateQueries({ queryKey: buildingKeys.floor(event.floorIndex) });
       void client.invalidateQueries({ queryKey: buildingKeys.exterior });
       void client.invalidateQueries({ queryKey: buildingKeys.wall(event.wallCode) });
     };
     socket.on('wall:status', onStatus);
-    socket.on('wall:published', onPublished);
+    socket.on('wall:published', onTextureChange);
+    socket.on('wall:moderated', onTextureChange);
     socket.io.on('reconnect', onReconnect);
     return () => {
       socket.off('wall:status', onStatus);
-      socket.off('wall:published', onPublished);
+      socket.off('wall:published', onTextureChange);
+      socket.off('wall:moderated', onTextureChange);
       socket.io.off('reconnect', onReconnect);
     };
   }, [key, client]);

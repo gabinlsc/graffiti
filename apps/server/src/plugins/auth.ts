@@ -1,5 +1,5 @@
 import cookie from '@fastify/cookie';
-import type { Role } from '@opengraffiti/shared';
+import { PERMANENT_BAN_UNTIL, type Role } from '@opengraffiti/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Env } from '../config/env.js';
 import type { User } from '../generated/prisma/client.js';
@@ -69,8 +69,12 @@ export function isBanned(user: User, now: Date): boolean {
 }
 
 export function bannedError(user: User): AppError {
+  const permanent = user.bannedUntil?.toISOString() === PERMANENT_BAN_UNTIL;
   const until = user.bannedUntil?.toLocaleDateString('fr-FR', { dateStyle: 'long' }) ?? '';
-  return new AppError(403, 'ACCOUNT_BANNED', `Ton compte est suspendu jusqu’au ${until}.`, {
+  const message = permanent
+    ? 'Ton compte est suspendu définitivement.'
+    : `Ton compte est suspendu jusqu’au ${until}.`;
+  return new AppError(403, 'ACCOUNT_BANNED', message, {
     bannedUntil: user.bannedUntil?.toISOString() ?? null,
   });
 }

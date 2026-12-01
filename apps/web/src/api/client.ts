@@ -70,7 +70,7 @@ export function apiPost<T>(path: string, body: unknown, schema: z.ZodType<T>): P
 
 /** Action sans contenu de réponse (204). */
 export async function apiSend(
-  method: 'POST' | 'DELETE',
+  method: 'POST' | 'PUT' | 'DELETE',
   path: string,
   body: unknown = {},
 ): Promise<void> {

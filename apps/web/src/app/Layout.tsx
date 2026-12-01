@@ -24,6 +24,11 @@ function AccountMenu() {
   }
   return (
     <nav aria-label="Compte" className="flex items-center gap-3 text-sm">
+      {me.data.role !== 'USER' && (
+        <Link to="/moderation" className="hover:text-neon-cyan">
+          Modération
+        </Link>
+      )}
       <Link to="/mes-brouillons" className="hover:text-neon-cyan">
         Mes brouillons
       </Link>

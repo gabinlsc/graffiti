@@ -63,7 +63,9 @@ export class SocialService {
         },
       },
     });
-    if (version === null) throw notFound();
+    // Un graff masqué n'est plus consultable que par l'équipe de modération.
+    const staff = viewer !== null && viewer.role !== 'USER';
+    if (version === null || (version.hidden && !staff)) throw notFound();
     const liked =
       viewer === null
         ? null

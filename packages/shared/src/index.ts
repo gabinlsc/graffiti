@@ -6,6 +6,7 @@ export * from './drafts.js';
 export * from './errors.js';
 export * from './health.js';
 export * from './locks.js';
+export * from './moderation.js';
 export * from './publish.js';
 export * from './social.js';
 export * from './socket-events.js';

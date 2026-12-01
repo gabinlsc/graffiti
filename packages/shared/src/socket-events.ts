@@ -26,6 +26,15 @@ export interface WallPublishedEvent {
   thumbUrl: string;
 }
 
+/** Un graff masqué ou rétabli par la modération : l'étage doit relire ses textures. */
+export interface WallModeratedEvent {
+  wallId: number;
+  wallCode: string;
+  floorIndex: number;
+  versionId: string;
+  hidden: boolean;
+}
+
 export type LockRevokedReason = 'takeover' | 'expired' | 'admin' | 'released' | 'banned';
 
 export interface LockRevokedEvent {
@@ -45,6 +54,7 @@ export type Ack<T> = (
 export interface ServerToClientEvents {
   'wall:status': (event: WallStatusEvent) => void;
   'wall:published': (event: WallPublishedEvent) => void;
+  'wall:moderated': (event: WallModeratedEvent) => void;
   'lock:revoked': (event: LockRevokedEvent) => void;
   'lock:expiring': (event: LockExpiringEvent) => void;
 }
