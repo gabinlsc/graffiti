@@ -2,25 +2,24 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prefersSaveData, useIdle } from './useIdle';
 
-type IdleWindow = Window & { requestIdleCallback?: unknown; cancelIdleCallback?: unknown };
-
 describe('useIdle', () => {
   afterEach(() => {
-    const w = window as IdleWindow;
-    delete w.requestIdleCallback;
-    delete w.cancelIdleCallback;
+    // jsdom ne fournit pas ces fonctions : on retire celles posées par le test.
+    Reflect.deleteProperty(window, 'requestIdleCallback');
+    Reflect.deleteProperty(window, 'cancelIdleCallback');
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
   it('attend le repos du navigateur', () => {
     let run: (() => void) | undefined;
-    const w = window as IdleWindow;
-    w.requestIdleCallback = (callback: () => void) => {
-      run = callback;
-      return 1;
-    };
-    w.cancelIdleCallback = () => undefined;
+    Object.assign(window, {
+      requestIdleCallback: (callback: () => void) => {
+        run = callback;
+        return 1;
+      },
+      cancelIdleCallback: () => undefined,
+    });
     const { result, unmount } = renderHook(() => useIdle());
     expect(result.current).toBe(false);
     act(() => {
