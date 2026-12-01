@@ -27,7 +27,9 @@ function AccountMenu() {
       <Link to="/mes-brouillons" className="hover:text-neon-cyan">
         Mes brouillons
       </Link>
-      <span className="text-concrete-100">{me.data.pseudo}</span>
+      <Link to={`/graffeur/${me.data.pseudo}`} className="text-concrete-100 hover:text-neon-cyan">
+        {me.data.pseudo}
+      </Link>
       <button
         type="button"
         onClick={() => {
@@ -74,9 +76,14 @@ export function Layout() {
     <div className="flex min-h-dvh flex-col">
       <VerifyBanner />
       <header className="flex items-center justify-between px-4 py-3">
-        <Link to="/" className="font-tag text-xl text-neon-cyan">
-          {APP_NAME}
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link to="/" className="font-tag text-xl text-neon-cyan">
+            {APP_NAME}
+          </Link>
+          <Link to="/explorer" className="text-sm hover:text-neon-cyan">
+            Explorer
+          </Link>
+        </div>
         <AccountMenu />
       </header>
       <Outlet />

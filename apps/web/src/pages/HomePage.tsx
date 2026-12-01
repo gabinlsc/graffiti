@@ -49,6 +49,9 @@ export function HomePage() {
       >
         Entrer
       </Link>
+      <Link to="/explorer" className="text-sm text-concrete-100/80 hover:text-neon-cyan">
+        Voir les derniers graffs
+      </Link>
       <p role="status" aria-live="polite">
         {health.isPending && <StatusDot tone="pending" label="Connexion au bâtiment…" />}
         {health.isError && (

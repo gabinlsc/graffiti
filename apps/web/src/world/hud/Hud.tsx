@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import type { WallPublishedEvent } from '@opengraffiti/shared';
 import { useEffect, useState } from 'react';
 import { getSocket } from '../../realtime/socket';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { randomFreeWall } from '../../api/social';
 import { floorQuery } from '../../api/building';
 import { wallLabel } from '../format';
 import { FADE_MS, useWorld } from '../store';
@@ -110,6 +111,11 @@ export function Hud({ building }: { building: BuildingResponse }) {
   const togglePicker = useWorld((state) => state.toggleFloorPicker);
   const floor = useQuery(floorQuery(current));
   const floorName = building.floors.find((f) => f.index === current)?.name ?? '';
+  const navigate = useNavigate();
+  const findWall = async () => {
+    const wall = await randomFreeWall().catch(() => null);
+    if (wall !== null) void navigate(`/mur/${wall.wallCode}`);
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -152,6 +158,7 @@ export function Hud({ building }: { building: BuildingResponse }) {
               togglePlan();
             }}
           />
+          <HudButton label="Trouve-moi un mur" onClick={() => void findWall()} />
           <HudButton
             label="Étages"
             active={pickerOpen}
