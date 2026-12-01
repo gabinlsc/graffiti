@@ -1,0 +1,54 @@
+import type { WallDisplayStatus } from './building.js';
+
+/**
+ * Contrat des événements temps réel (Socket.IO), partagé client et serveur.
+ * Rooms : `building:<id>`, `floor:<buildingId>:<index>`, `wall:<wallId>`, `edit:<editSessionId>`.
+ */
+
+export interface WallStatusEvent {
+  wallId: number;
+  wallCode: string;
+  floorIndex: number;
+  status: WallDisplayStatus;
+  lockedBy: { pseudo: string } | null;
+  /** Début de la réservation, horloge du serveur. */
+  since: string | null;
+}
+
+export type LockRevokedReason = 'takeover' | 'expired' | 'admin' | 'released' | 'banned';
+
+export interface LockRevokedEvent {
+  wallCode: string;
+  reason: LockRevokedReason;
+}
+
+export interface LockExpiringEvent {
+  wallCode: string;
+  secondsLeft: number;
+}
+
+export type Ack<T> = (
+  response: { ok: true; data: T } | { ok: false; code: string; message: string },
+) => void;
+
+export interface ServerToClientEvents {
+  'wall:status': (event: WallStatusEvent) => void;
+  'lock:revoked': (event: LockRevokedEvent) => void;
+  'lock:expiring': (event: LockExpiringEvent) => void;
+}
+
+export interface ClientToServerEvents {
+  'floor:join': (payload: { floorIndex: number }) => void;
+  'floor:leave': (payload: { floorIndex: number }) => void;
+  'lock:heartbeat': (
+    payload: { wallCode: string; token: string; editSessionId: string },
+    ack: Ack<{ leaseExpiresAt: string }>,
+  ) => void;
+}
+
+/** Limites par événement et par connexion (fenêtre glissante). */
+export const SOCKET_RATE_LIMITS = {
+  'floor:join': { max: 20, windowMs: 10_000 },
+  'floor:leave': { max: 20, windowMs: 10_000 },
+  'lock:heartbeat': { max: 1, windowMs: 10_000 },
+} as const;
