@@ -158,6 +158,7 @@ export class PublishService {
             title: input.title,
             description: input.description,
             tags: input.tags,
+            layers: publishedLayers(layers),
             ...keys,
             createdAt: this.clock(),
           },

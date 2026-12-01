@@ -255,6 +255,8 @@ model GraffVersion {
   description String?  @db.VarChar(280)
   tags        Json
   strokesKey  String   @map("strokes_key") @db.VarChar(255)
+  /// Calques publiés (ordre, opacité, fusion) : nécessaires pour rejouer le time-lapse.
+  layers      Json?    @map("layers")
   fullKey     String   @map("full_key") @db.VarChar(255)
   mediumKey   String   @map("medium_key") @db.VarChar(255)
   thumbKey    String   @map("thumb_key") @db.VarChar(255)
