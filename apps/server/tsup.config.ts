@@ -1,7 +1,12 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', seed: 'prisma/seed.ts', 'set-role': 'src/cli/set-role.ts' },
+  entry: {
+    index: 'src/index.ts',
+    seed: 'prisma/seed.ts',
+    'set-role': 'src/cli/set-role.ts',
+    'render-worker': 'src/modules/publish/render.worker.ts',
+  },
   format: ['esm'],
   target: 'node22',
   platform: 'node',
