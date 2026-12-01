@@ -39,6 +39,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
+      - name: shellcheck
+        run: shellcheck infra/deploy/*.sh infra/backup/*.sh
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
