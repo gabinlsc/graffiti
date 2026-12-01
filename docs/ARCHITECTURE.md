@@ -144,6 +144,13 @@ Pages front (URL françaises) : `/connexion`, `/inscription`, `/verifier-email`,
 - **Interface** : plan d'étage SVG cliquable (`M`), « Aller à l'étage » avec fondu de 300 ms,
   joystick et regard au doigt sur écran tactile, aide de première visite.
 
+## Verrou des murs et temps réel
+
+Voir [`LOCKING.md`](LOCKING.md) : machine à états, acquisition atomique, jeton et version,
+ménage périodique, onglets multiples. La passerelle Socket.IO (`apps/server/src/realtime`)
+partage le port de l'API (`/socket.io/`), s'authentifie par le cookie de session et limite le
+débit de chaque événement par connexion.
+
 ## Conventions transverses
 
 - Toutes les routes REST sont sous `/api/v1`.
