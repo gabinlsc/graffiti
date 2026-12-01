@@ -16,3 +16,7 @@ test-results/
 
 .DS_Store
 *.log
+
+# Déploiement : configuration locale et sauvegardes rapatriées
+infra/deploy/deploy.env
+/backups/
