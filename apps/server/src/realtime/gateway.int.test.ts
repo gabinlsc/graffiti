@@ -3,6 +3,9 @@ import type { AddressInfo } from 'node:net';
 import {
   BUILDING_CONFIG,
   type ClientToServerEvents,
+  type PresenceCountsEvent,
+  type PresenceFloorEvent,
+  type PresenceWelcomeEvent,
   type ServerToClientEvents,
   type WallStatusEvent,
   lockGrantSchema,
@@ -135,5 +138,46 @@ describe('temps réel', () => {
       editSessionId: randomUUID(),
     });
     expect(ack).toMatchObject({ ok: false, code: 'UNAUTHORIZED' });
+  });
+
+  it('montre la position des autres visiteurs de l’étage, avec leur pseudo', async () => {
+    const cookie = await cookieFor(t, (await createUser(db, 'alice', { verified: true })).id);
+    const walker = connect({ cookie });
+    const welcome = once<PresenceWelcomeEvent>(walker, 'presence:welcome');
+    await connected(walker);
+    const { id } = await welcome;
+
+    const watcher = connect();
+    await connected(watcher);
+    const empty = once<PresenceFloorEvent>(watcher, 'presence:floor');
+    watcher.emit('floor:join', { floorIndex: 0 });
+    expect(await empty).toEqual({ floorIndex: 0, people: [] });
+
+    const seen = new Promise<PresenceFloorEvent>((resolve) => {
+      watcher.on('presence:floor', (event) => {
+        if (event.people.length > 0) resolve(event);
+      });
+    });
+    walker.emit('presence:update', { floorIndex: 0, x: 3, y: 0, z: -2, yaw: 1, visible: true });
+    // Une position hors limites est ignorée.
+    walker.emit('presence:update', { floorIndex: 0, x: 1e9, y: 0, z: 0, yaw: 0, visible: true });
+    expect(await seen).toEqual({
+      floorIndex: 0,
+      people: [{ id, pseudo: 'alice', x: 3, y: 0, z: -2, yaw: 1 }],
+    });
+
+    const gone = new Promise<PresenceFloorEvent>((resolve) => {
+      watcher.on('presence:floor', (event) => {
+        if (event.people.length === 0) resolve(event);
+      });
+    });
+    walker.disconnect();
+    expect((await gone).people).toEqual([]);
+
+    // Un nouvel arrivant reçoit tout de suite les compteurs du bâtiment.
+    const late = connect();
+    const counts = once<PresenceCountsEvent>(late, 'presence:counts');
+    await connected(late);
+    expect(await counts).toEqual({ total: 0, floors: {} });
   });
 });

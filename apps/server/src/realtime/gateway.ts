@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import {
   BUILDING_CONFIG,
+  PRESENCE,
   type ClientToServerEvents,
   SOCKET_RATE_LIMITS,
   type ServerToClientEvents,
@@ -8,6 +10,7 @@ import {
   WALL_CODE_PATTERN,
   editSessionIdSchema,
   lockTokenSchema,
+  presenceUpdateSchema,
 } from '@opengraffiti/shared';
 import type { FastifyInstance } from 'fastify';
 import { Server, type Socket } from 'socket.io';
@@ -21,10 +24,13 @@ import type { LockNotifier } from '../modules/locks/lock.notifier.js';
 import type { LockService } from '../modules/locks/lock.service.js';
 import { isBanned } from '../plugins/auth.js';
 import { AppError } from '../plugins/errors.js';
+import { PresenceTracker } from './presence.js';
 import { SlidingWindowLimiter } from './rate-limiter.js';
 
 interface SocketData {
   user: User | null;
+  /** Identifiant opaque montré aux autres visiteurs. */
+  presenceId: string;
 }
 
 type GatewaySocket = Socket<
@@ -70,6 +76,7 @@ export class RealtimeGateway implements LockNotifier {
     SocketData
   >;
   private readonly limiter = new SlidingWindowLimiter();
+  private readonly presence = new PresenceTracker();
   private buildingId: number | null = null;
   private locks: LockService | null = null;
 
@@ -93,6 +100,7 @@ export class RealtimeGateway implements LockNotifier {
             return;
           }
           socket.data.user = user;
+          socket.data.presenceId = randomUUID().slice(0, 12);
           next();
         },
         () => {
@@ -104,7 +112,17 @@ export class RealtimeGateway implements LockNotifier {
     this.io.on('connection', (socket) => {
       this.onConnection(socket);
     });
+
+    let sinceCounts = 0;
+    const timer = setInterval(() => {
+      sinceCounts += PRESENCE.broadcastIntervalMs;
+      this.broadcastPresence(sinceCounts >= PRESENCE.countsIntervalMs);
+      if (sinceCounts >= PRESENCE.countsIntervalMs) sinceCounts = 0;
+    }, PRESENCE.broadcastIntervalMs);
+    timer.unref();
+
     app.addHook('onClose', async () => {
+      clearInterval(timer);
       await this.io.close();
     });
   }
@@ -136,9 +154,38 @@ export class RealtimeGateway implements LockNotifier {
     return this.limiter.allow(`${socket.id}:${event}`, max, windowMs);
   }
 
+  /** Étages dont les positions ont changé, et compteurs du bâtiment quand c'est le moment. */
+  private broadcastPresence(withCounts: boolean): void {
+    const buildingId = this.buildingId;
+    if (buildingId === null) return;
+    for (const event of this.presence.flush(this.deps.clock().getTime())) {
+      this.io.to(rooms.floor(buildingId, event.floorIndex)).emit('presence:floor', event);
+    }
+    if (!withCounts) return;
+    const counts = this.presence.countsIfChanged();
+    if (counts !== null) this.io.to(rooms.building(buildingId)).emit('presence:counts', counts);
+  }
+
   private onConnection(socket: GatewaySocket): void {
     void this.mainBuildingId().then((id) => {
       if (id !== null) void socket.join(rooms.building(id));
+    });
+    socket.emit('presence:welcome', { id: socket.data.presenceId });
+    socket.emit('presence:counts', this.presence.counts());
+
+    socket.on('presence:update', (payload) => {
+      const parsed = presenceUpdateSchema.safeParse(payload);
+      if (!parsed.success || !this.allowed(socket, 'presence:update')) return;
+      this.presence.update(
+        socket.id,
+        { id: socket.data.presenceId, pseudo: socket.data.user?.pseudo ?? null },
+        parsed.data,
+        this.deps.clock().getTime(),
+      );
+    });
+
+    socket.on('presence:leave', () => {
+      this.presence.remove(socket.id);
     });
 
     socket.on('floor:join', (payload) => {
@@ -152,6 +199,8 @@ export class RealtimeGateway implements LockNotifier {
           void socket.leave(room);
         }
         void socket.join(rooms.floor(id, parsed.data.floorIndex));
+        // Les silhouettes déjà présentes, sans attendre le prochain mouvement.
+        socket.emit('presence:floor', this.presence.snapshot(parsed.data.floorIndex));
       });
     });
 
@@ -198,6 +247,7 @@ export class RealtimeGateway implements LockNotifier {
     });
 
     socket.on('disconnect', () => {
+      this.presence.remove(socket.id);
       this.limiter.forget(`${socket.id}:`);
     });
   }
