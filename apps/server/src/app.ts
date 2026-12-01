@@ -15,6 +15,9 @@ import { startDraftPurge } from './jobs/draftPurge.js';
 import { startLockReaper } from './jobs/lockReaper.js';
 import { draftRoutes } from './modules/drafts/draft.routes.js';
 import { publishRoutes } from './modules/publish/publish.routes.js';
+import { registerOpenGraph } from './modules/social/openGraph.js';
+import { socialRoutes } from './modules/social/social.routes.js';
+import { SocialService } from './modules/social/social.service.js';
 import { PublishService } from './modules/publish/publish.service.js';
 import { type GraffRenderer, WorkerRenderer } from './modules/publish/renderer.js';
 import { DraftService } from './modules/drafts/draft.service.js';
@@ -117,7 +120,16 @@ export async function buildApp({
     env.MEDIA_BASE_URL,
     app.log,
   );
+  const social = new SocialService(db, storage, clock, env.MEDIA_BASE_URL);
   app.decorate('services', { locks, drafts, realtime, sessions });
+  if (env.WEB_INDEX_PATH !== undefined) {
+    registerOpenGraph(app, {
+      db,
+      indexPath: env.WEB_INDEX_PATH,
+      publicOrigin: new URL(env.WEB_ORIGIN).origin,
+      mediaBaseUrl: env.MEDIA_BASE_URL,
+    });
+  }
 
   // En production, Nginx sert /media/ directement depuis le stockage. En développement et en
   // test, le serveur s'en charge (derrière le proxy de Vite).
@@ -141,6 +153,7 @@ export async function buildApp({
       lockRoutes(api, { locks, clock });
       draftRoutes(api, { drafts, clock });
       publishRoutes(api, { publisher, clock });
+      socialRoutes(api, { social, clock });
       done();
     },
     { prefix: API_PREFIX },

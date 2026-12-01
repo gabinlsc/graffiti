@@ -62,6 +62,8 @@ const envSchema = z
     LOCK_REAPER_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(300).default(15),
     /** Dossier des fichiers (traits, instantanés, images). En production : hors du code. */
     STORAGE_DIR: z.string().min(1).default('storage'),
+    /** index.html du front compilé : active les aperçus de partage de /mur/:code (production). */
+    WEB_INDEX_PATH: z.string().min(1).optional(),
   })
   .refine((env) => env.MAIL_TRANSPORT !== 'smtp' || env.SMTP_URL !== undefined, {
     path: ['SMTP_URL'],

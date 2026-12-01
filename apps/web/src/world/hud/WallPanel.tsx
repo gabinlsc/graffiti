@@ -2,6 +2,8 @@ import type { FloorWall, MeUser } from '@opengraffiti/shared';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useMe } from '../../api/auth';
+import { useGraff, useToggleLike } from '../../api/social';
+import { TimelapsePlayer } from '../../social/TimelapsePlayer';
 import { useWallDetail, useWallVersions } from '../../api/building';
 import { errorMessage } from '../../api/client';
 import { formatSince } from '../format';
@@ -11,6 +13,56 @@ const STATUS_TEXT = {
   in_progress: 'En cours de peinture',
   published: 'Graff publié',
 } as const;
+
+/** J'aime et time-lapse d'un graff publié. */
+function GraffActions({ versionId, me }: { versionId: string; me: MeUser | null }) {
+  const graff = useGraff(versionId);
+  const toggle = useToggleLike(versionId);
+  const [timelapse, setTimelapse] = useState(false);
+  if (graff.data === undefined) return null;
+  const { likedByMe, likeCount } = graff.data;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {me === null ? (
+        <Link
+          to="/connexion"
+          className="rounded-lg border border-concrete-700 px-3 py-2 text-sm hover:border-neon-magenta"
+        >
+          ❤ {likeCount} · Connecte-toi pour aimer
+        </Link>
+      ) : (
+        <button
+          type="button"
+          aria-pressed={likedByMe}
+          disabled={toggle.isPending}
+          onClick={() => {
+            toggle.mutate(!likedByMe);
+          }}
+          className="rounded-lg border border-concrete-700 px-3 py-2 text-sm hover:border-neon-magenta aria-pressed:border-neon-magenta aria-pressed:text-neon-magenta"
+        >
+          {likedByMe ? '❤' : '♡'} {likeCount} · {likedByMe ? 'Tu aimes' : 'J’aime'}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          setTimelapse(true);
+        }}
+        className="rounded-lg border border-concrete-700 px-3 py-2 text-sm hover:border-neon-cyan"
+      >
+        ▶ Time-lapse
+      </button>
+      {timelapse && (
+        <TimelapsePlayer
+          graff={graff.data}
+          onClose={() => {
+            setTimelapse(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
 
 /** « Voir les couches précédentes » : les versions publiées du mur, comme des strates. */
 function VersionHistory({ code }: { code: string }) {
@@ -186,7 +238,14 @@ export function WallPanel({ code, onClose }: { code: string; onClose: () => void
             {version !== null && (
               <>
                 <dt className="text-concrete-400">Auteur</dt>
-                <dd>{version.author.pseudo}</dd>
+                <dd>
+                  <Link
+                    to={`/graffeur/${version.author.pseudo}`}
+                    className="text-neon-cyan hover:underline"
+                  >
+                    {version.author.pseudo}
+                  </Link>
+                </dd>
                 <dt className="text-concrete-400">Publié le</dt>
                 <dd>
                   {new Date(version.publishedAt).toLocaleDateString('fr-FR', { dateStyle: 'long' })}
@@ -201,6 +260,9 @@ export function WallPanel({ code, onClose }: { code: string; onClose: () => void
             </dd>
           </dl>
 
+          {version !== null && !version.hidden && (
+            <GraffActions versionId={version.id} me={me.data ?? null} />
+          )}
           <PaintAction wall={wall} me={me.data ?? null} />
           {version !== null && <VersionHistory code={code} />}
 
