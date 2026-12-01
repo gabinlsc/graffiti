@@ -1,5 +1,5 @@
 import rateLimit from '@fastify/rate-limit';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { AppError } from './errors.js';
 
 /**
@@ -23,4 +23,10 @@ export async function registerRateLimit(app: FastifyInstance, enabled: boolean):
 export const RATE_LIMITS = {
   auth: { max: 5, timeWindow: '1 minute' },
   emailResend: { max: 3, timeWindow: '10 minutes' },
+  /** Réservation de mur : par utilisateur connecté (à défaut, par IP). */
+  lock: {
+    max: 10,
+    timeWindow: '1 minute',
+    keyGenerator: (request: FastifyRequest) => request.auth?.user.id ?? request.ip,
+  },
 } as const;

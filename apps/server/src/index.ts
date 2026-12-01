@@ -11,7 +11,7 @@ async function main(): Promise<void> {
     await db.$disconnect();
     throw new Error('Base de données injoignable : vérifie DATABASE_URL et que MariaDB tourne.');
   }
-  const app = await buildApp({ env, db });
+  const app = await buildApp({ env, db, startJobs: true });
 
   // Arrêt propre : on laisse les requêtes en cours se terminer, puis on ferme la base.
   const shutdown = (signal: NodeJS.Signals): void => {

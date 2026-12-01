@@ -22,23 +22,33 @@ export async function resetDatabase(db: Database): Promise<void> {
 
 let sequence = 0;
 
-export async function createUser(db: Database, pseudo = `graffeur_${String(++sequence)}`) {
+export async function createUser(
+  db: Database,
+  pseudo = `graffeur_${String(++sequence)}`,
+  options: { verified?: boolean; role?: 'USER' | 'MODERATOR' | 'ADMIN' } = {},
+) {
   return db.user.create({
     data: {
       pseudo,
       pseudoLower: pseudo.toLowerCase(),
       email: `${pseudo.toLowerCase()}@exemple.test`,
       passwordHash: 'hash-de-test',
+      emailVerifiedAt: options.verified === true ? new Date('2026-01-01T00:00:00.000Z') : null,
+      role: options.role ?? 'USER',
     },
   });
 }
 
 /** Crée un bâtiment minimal (1 étage, 1 zone) et renvoie un mur peignable. */
-export async function createWall(db: Database, code = 'B1-F00-Z01-W01'): Promise<Wall> {
+export async function createWall(
+  db: Database,
+  code = 'B1-F00-Z01-W01',
+  slug = 'test',
+): Promise<Wall> {
   const building = await db.building.upsert({
-    where: { slug: 'test' },
+    where: { slug },
     update: {},
-    create: { slug: 'test', name: 'Bâtiment de test', seed: 'graine' },
+    create: { slug, name: 'Bâtiment de test', seed: 'graine' },
   });
   const floor = await db.floor.upsert({
     where: { buildingId_index: { buildingId: building.id, index: 0 } },
@@ -52,7 +62,7 @@ export async function createWall(db: Database, code = 'B1-F00-Z01-W01'): Promise
       floorId: floor.id,
       kind: 'ROOM',
       code: 'Z01',
-      bounds: { x: 0, z: 0, width: 10, depth: 8 },
+      bounds: { minX: -5, minZ: -4, maxX: 5, maxZ: 4 },
     },
   });
   return db.wall.create({
