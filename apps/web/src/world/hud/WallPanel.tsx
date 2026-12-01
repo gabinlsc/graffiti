@@ -1,4 +1,7 @@
+import type { FloorWall, MeUser } from '@opengraffiti/shared';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { useMe } from '../../api/auth';
 import { useWallDetail } from '../../api/building';
 import { errorMessage } from '../../api/client';
 import { formatSince } from '../format';
@@ -9,9 +12,47 @@ const STATUS_TEXT = {
   published: 'Graff publié',
 } as const;
 
+const ACTION_CLASS =
+  'rounded-lg bg-neon-magenta px-4 py-2.5 text-center font-semibold text-concrete-950 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon-cyan';
+
+/** Action principale du panneau, selon le statut du mur et les droits du visiteur. */
+function PaintAction({ wall, me }: { wall: FloorWall; me: MeUser | null }) {
+  const paint = `/mur/${wall.code}/peindre`;
+  const mine = me !== null && wall.lockedBy?.pseudo === me.pseudo;
+  const author = me !== null && wall.currentVersion?.author.pseudo === me.pseudo;
+  const paintable = wall.status === 'free' || mine || (wall.status === 'published' && author);
+  if (!paintable) return null;
+
+  if (me === null) {
+    return (
+      <Link to={`/connexion?retour=${paint}`} className={ACTION_CLASS}>
+        Connecte-toi pour peindre
+      </Link>
+    );
+  }
+  if (!me.emailVerified) {
+    return (
+      <p className="text-sm text-neon-yellow">
+        Confirme ton adresse email pour pouvoir peindre ce mur.
+      </p>
+    );
+  }
+  const label = mine
+    ? 'Reprendre ma peinture'
+    : author
+      ? 'Peindre une nouvelle version'
+      : 'Peindre ce mur';
+  return (
+    <Link to={paint} className={ACTION_CLASS}>
+      {label}
+    </Link>
+  );
+}
+
 /** Panneau latéral d'un mur sélectionné : aperçu, auteur, statut, partage. */
 export function WallPanel({ code, onClose }: { code: string; onClose: () => void }) {
   const detail = useWallDetail(code);
+  const me = useMe();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -116,6 +157,8 @@ export function WallPanel({ code, onClose }: { code: string; onClose: () => void
               {wall.widthM.toFixed(1)} × {wall.heightM.toFixed(1)} m
             </dd>
           </dl>
+
+          <PaintAction wall={wall} me={me.data ?? null} />
 
           <button
             type="button"

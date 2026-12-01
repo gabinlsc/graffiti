@@ -6,6 +6,7 @@ import {
   meResponseSchema,
 } from '@opengraffiti/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { reconnectSocket } from '../realtime/socket';
 import { apiGet, apiPost, apiSend } from './client';
 
 const ME_KEY = ['me'] as const;
@@ -23,6 +24,8 @@ function useSetMe() {
   const client = useQueryClient();
   return (user: MeUser | null) => {
     client.setQueryData(ME_KEY, user);
+    // La connexion temps réel s'authentifie au démarrage : on la rouvre avec la nouvelle session.
+    reconnectSocket();
   };
 }
 
@@ -52,6 +55,7 @@ export function useLogout() {
     mutationFn: () => apiSend('POST', '/auth/logout'),
     onSuccess: () => {
       client.setQueryData(ME_KEY, null);
+      reconnectSocket();
       void client.invalidateQueries();
     },
   });

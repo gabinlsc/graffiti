@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router';
 import { BuildingPage } from '../pages/BuildingPage';
+import { EditorPage } from '../pages/EditorPage';
 import { HomePage } from '../pages/HomePage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { ForgotPasswordPage } from '../pages/account/ForgotPasswordPage';
@@ -15,6 +16,7 @@ export const routes: RouteObject[] = [
   { path: '/batiment', element: <BuildingPage /> },
   { path: '/batiment/etage/:index', element: <BuildingPage /> },
   { path: '/mur/:code', element: <BuildingPage /> },
+  { path: '/mur/:code/peindre', element: <EditorPage /> },
   {
     element: <Layout />,
     children: [

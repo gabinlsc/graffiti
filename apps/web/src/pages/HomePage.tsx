@@ -3,6 +3,7 @@ import { Suspense, lazy, useState } from 'react';
 import { Link } from 'react-router';
 import { useBuilding } from '../api/building';
 import { useHealth } from '../api/health';
+import { useBuildingCountersRealtime } from '../realtime/useFloorRealtime';
 import { StatusDot } from '../ui/StatusDot';
 import { hasWebGL } from '../world/webgl';
 
@@ -15,6 +16,7 @@ function plural(n: number, singular: string, pluralForm: string): string {
 export function HomePage() {
   const health = useHealth();
   const building = useBuilding();
+  useBuildingCountersRealtime();
   const [webgl] = useState(hasWebGL);
   const walls = building.data?.walls;
 
