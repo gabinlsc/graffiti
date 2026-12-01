@@ -67,3 +67,7 @@ Voir [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) et [`docs/DECISIONS.md`](doc
 - Modifier le schéma : éditer `apps/server/prisma/schema.prisma` puis
   `pnpm --filter server db:migrate:dev --name <nom>`.
 - Le hook `pre-commit` lance ESLint et Prettier sur les fichiers indexés.
+
+## Mise en production
+
+Voir [docs/DEPLOY.md](docs/DEPLOY.md) : un VPS, une commande (`infra/deploy/deploy.sh`).
