@@ -18,6 +18,7 @@ const fakeSocket = vi.hoisted(() => {
     trigger: (event: string, payload: unknown) => {
       handlers.get(event)?.(payload);
     },
+    listens: (event: string) => handlers.has(event),
   };
 });
 
@@ -162,6 +163,10 @@ describe('EditorPage', () => {
     });
     renderAt(`/mur/${CODE}/peindre`);
     await screen.findByText('Mur réservé');
+    // L'abonnement se fait dans un effet, juste après l'affichage : on attend qu'il soit en place.
+    await waitFor(() => {
+      expect(fakeSocket.listens('lock:revoked')).toBe(true);
+    });
     fakeSocket.trigger('lock:revoked', { wallCode: CODE, reason: 'takeover' });
     expect(await screen.findByText(/Cet onglet passe en lecture seule/)).toBeInTheDocument();
   });

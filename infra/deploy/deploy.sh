@@ -42,9 +42,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -f $CONFIG ]] || fail "copie infra/deploy/deploy.env.example en infra/deploy/deploy.env et complète-le."
-# Fichier possiblement écrit sous Windows : on retire les retours chariot (CRLF).
+# Fichier possiblement écrit sous Windows : on retire la marque BOM et les retours chariot.
 # shellcheck disable=SC1090
-. <(tr -d '\r' < "$CONFIG")
+. <(sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' "$CONFIG")
 : "${DEPLOY_HOST:?DEPLOY_HOST manquant dans deploy.env}"
 DEPLOY_PORT=${DEPLOY_PORT:-22}
 DEPLOY_BRANCH=${DEPLOY_BRANCH:-main}
