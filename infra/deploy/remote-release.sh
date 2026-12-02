@@ -67,7 +67,8 @@ install_system_files() {
   fi
   local tmp
   tmp=$(mktemp -d)
-  sed "s/__DOMAIN__/${domain}/g" "$release/infra/nginx/opengraffiti.conf" > "$tmp/site"
+  sed -e "s/__DOMAIN__/${domain}/g" -e "s/__PORT__/${port}/g" \
+    "$release/infra/nginx/opengraffiti.conf" > "$tmp/site"
   # Noyau sans IPv6 : Nginx refuserait de démarrer sur les adresses [::].
   if [[ ! -e /proc/net/if_inet6 ]]; then sed -i '/listen \[::\]/d' "$tmp/site"; fi
   sed "s/__DOMAIN__/${domain}/g" "$release/infra/nginx/opengraffiti-headers.conf" > "$tmp/headers"
@@ -79,7 +80,6 @@ install_system_files() {
     install -m 0644 "$tmp/site" /etc/nginx/sites-available/opengraffiti
     install -m 0644 "$tmp/headers" /etc/nginx/snippets/opengraffiti-headers.conf
     ln -sfn /etc/nginx/sites-available/opengraffiti /etc/nginx/sites-enabled/opengraffiti
-    rm -f /etc/nginx/sites-enabled/default
     if nginx -t; then
       systemctl reload-or-restart nginx
     else

@@ -58,7 +58,8 @@ sudo_prefix() {
 
 case $action in
   status)
-    remote "systemctl --no-pager status opengraffiti | head -n 12; curl -fsS http://127.0.0.1:3000/api/v1/health; echo"
+    remote "systemctl --no-pager status opengraffiti | head -n 12"
+    if [[ -n ${DEPLOY_DOMAIN:-} ]]; then curl -fsS "https://$DEPLOY_DOMAIN/api/v1/health"; echo; fi
     exit 0 ;;
   logs)
     remote "$(sudo_prefix) journalctl -u opengraffiti -n 100 --no-pager"

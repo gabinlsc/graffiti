@@ -21,7 +21,7 @@ log() { printf '\n==> %s\n' "$*"; }
 log "Paquets système"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q ca-certificates curl gnupg nginx mariadb-server certbot rsync openssl
+apt-get install -y -q ca-certificates curl gnupg nginx mariadb-server certbot rsync openssl iproute2
 
 if ! command -v node >/dev/null || [[ $(node -p 'process.versions.node.split(".")[0]') -lt 22 ]]; then
   log "Node.js 22"
@@ -59,13 +59,17 @@ GRANT ALL PRIVILEGES ON opengraffiti.* TO 'opengraffiti'@'localhost';
 FLUSH PRIVILEGES;
 SQL
   mail_domain=${DOMAIN#*.}
+  # Serveur partagé : premier port libre à partir de 3000 (un autre service peut déjà l'utiliser).
+  app_port=3000
+  while ss -ltnH "sport = :$app_port" | grep -q .; do app_port=$((app_port + 1)); done
   sed -e "s/__DOMAIN__/${DOMAIN}/g" \
+      -e "s/__PORT__/${app_port}/g" \
       -e "s/__DB_PASSWORD__/${db_password}/g" \
       -e "s/__MAIL_DOMAIN__/${mail_domain}/g" \
       "$HERE/../env/production.env.example" > "$ENV_FILE"
   chown root:"$APP_USER" "$ENV_FILE"
   chmod 0640 "$ENV_FILE"
-  echo "Configuration créée : $ENV_FILE (mot de passe de base généré)."
+  echo "Configuration créée : $ENV_FILE (mot de passe de base généré, port $app_port)."
 else
   echo "Configuration existante conservée : $ENV_FILE"
 fi
@@ -83,7 +87,6 @@ server {
 }
 NGINX
   ln -sfn /etc/nginx/sites-available/opengraffiti-bootstrap /etc/nginx/sites-enabled/opengraffiti-bootstrap
-  rm -f /etc/nginx/sites-enabled/default
   nginx -t
   systemctl reload-or-restart nginx
   certbot certonly --webroot -w /var/www/certbot -d "$DOMAIN" \
