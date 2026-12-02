@@ -21,6 +21,15 @@ Node ──▶ MariaDB (localhost) · stockage /var/lib/opengraffiti/storage
 - Sur ton PC : Git, Bash, `ssh`, `scp`, `tar`, et pnpm pour les vérifications. Sous Windows,
   Git Bash suffit.
 
+## Serveur déjà utilisé par d'autres sites
+
+La préparation et le déploiement cohabitent avec l'existant : seul le site Nginx
+`opengraffiti` est ajouté (le site `default` et les autres ne sont pas touchés), les noms
+internes Nginx sont préfixés `opengraffiti_`, et le port local de Node est le premier libre à
+partir de 3000 (inscrit dans `PORT`, que Nginx suit automatiquement). MariaDB est installée
+si besoin, avec une base et un compte dédiés ; un serveur MySQL (et non MariaDB) déjà présent
+n'est pas pris en charge.
+
 ## Première mise en ligne
 
 1. Copier la configuration et la compléter :
