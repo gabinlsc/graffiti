@@ -59,8 +59,10 @@ n'est pas pris en charge.
 4. Créer le premier administrateur, après t'être inscrit sur le site :
 
    ```bash
-   ssh <vps> 'cd /srv/opengraffiti/current/apps/server && sudo -u opengraffiti bash -c "set -a; . /etc/opengraffiti/opengraffiti.env; node dist/set-role.js <pseudo> ADMIN"'
+   infra/deploy/deploy.sh --admin <pseudo>
    ```
+
+   (`--moderator <pseudo>` pour un modérateur ; ensuite, les rôles se gèrent depuis `/moderation`.)
 
 ## Déployer une nouvelle version
 

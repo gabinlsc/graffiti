@@ -9,6 +9,8 @@
 #   infra/deploy/deploy.sh --logs          derniers journaux du serveur
 #   infra/deploy/deploy.sh --backup        lance une sauvegarde tout de suite
 #   infra/deploy/deploy.sh --pull-backup   rapatrie la dernière sauvegarde dans ./backups/
+#   infra/deploy/deploy.sh --admin <pseudo>      donne le rôle administrateur à un compte
+#   infra/deploy/deploy.sh --moderator <pseudo>  donne le rôle modérateur à un compte
 #
 # Options : --skip-checks (sans lint ni tests), --allow-dirty (modifications non commitées
 # ignorées : seul le dernier commit part). Configuration : infra/deploy/deploy.env.
@@ -33,6 +35,12 @@ while [[ $# -gt 0 ]]; do
     --logs) action=logs ;;
     --backup) action=backup ;;
     --pull-backup) action=pull-backup ;;
+    --admin | --moderator)
+      action=role
+      [[ $1 == --admin ]] && role=ADMIN || role=MODERATOR
+      pseudo=${2:-}
+      [[ $pseudo =~ ^[A-Za-z0-9_-]{3,20}$ ]] || fail "pseudo invalide ou manquant après $1."
+      shift ;;
     --skip-checks) skip_checks=1 ;;
     --allow-dirty) allow_dirty=1 ;;
     -h | --help) usage; exit 0 ;;
@@ -81,6 +89,15 @@ case $action in
     ssh "${ssh_opts[@]}" "$DEPLOY_HOST" "$sudo tar -C /var/backups/opengraffiti/storage-latest/ -czf - ." \
       > "$ROOT/backups/storage-$stamp.tar.gz"
     echo "Sauvegarde copiée dans backups/ (ignoré par Git)."
+    exit 0 ;;
+  role)
+    # Les commandes passent par un script envoyé sur l'entrée standard : aucun souci de guillemets,
+    # quel que soit le terminal du PC (PowerShell compris).
+    # shellcheck disable=SC2087 # pseudo et rôle validés plus haut, substitués ici exprès.
+    ssh "${ssh_opts[@]}" "$DEPLOY_HOST" "$(sudo_prefix) bash -s" <<REMOTE
+cd /srv/opengraffiti/current/apps/server
+runuser -u opengraffiti -- bash -c 'set -a; . /etc/opengraffiti/opengraffiti.env; set +a; node dist/set-role.js $pseudo $role'
+REMOTE
     exit 0 ;;
   rollback)
     remote "$(sudo_prefix) bash /srv/opengraffiti/current/infra/deploy/remote-release.sh --rollback"
