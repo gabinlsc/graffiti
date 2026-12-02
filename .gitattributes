@@ -1,0 +1,4 @@
+# Scripts et fichiers lus par Bash ou Nginx sur le serveur : toujours en fins de ligne LF,
+# même extraits sous Windows (sinon « $'\r': command not found »).
+*.sh text eol=lf
+infra/** text eol=lf
